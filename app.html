@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Gap-Mining Assistant · MVP</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root {
+    --bg:#f6f7f9; --card:#fff; --ink:#1c2333; --muted:#6b7280; --brand:#3b5bdb; --brand-2:#4c6ef5;
+    --line:#e5e7eb; --ok:#2f9e44; --warn:#e8590c; --danger:#c92a2a; --radius:12px;
+    --shadow:0 1px 3px rgba(16,24,40,.08),0 8px 24px rgba(16,24,40,.06);
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--ink); line-height:1.55; }
+  header { display:flex; align-items:center; gap:12px; padding:14px 22px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  header h1 { font-size:17px; margin:0; font-weight:650; flex:1; }
+  .btn { border:1px solid var(--line); background:var(--card); color:var(--ink); padding:8px 14px; border-radius:8px; cursor:pointer; font-size:14px; font-weight:500; }
+  .btn:hover { border-color:#c7cbd4; }
+  .btn.primary { background:var(--brand); border-color:var(--brand); color:#fff; }
+  .btn.primary:hover { background:var(--brand-2); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  main { max-width:900px; margin:0 auto; padding:24px 22px 80px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:20px; margin-bottom:20px; }
+  h2 { font-size:15px; margin:0 0 14px; }
+  .stepper { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:18px; }
+  .step-btn { flex:1; min-width:96px; border:1px solid var(--line); background:var(--card); color:var(--muted); padding:9px 6px; border-radius:8px; cursor:pointer; font-size:12.5px; font-weight:600; text-align:center; }
+  .step-btn.active { background:var(--brand); border-color:var(--brand); color:#fff; }
+  .step-btn.done { border-color:#a5b4f7; color:var(--brand); }
+  .step { display:none; }
+  .step.active { display:block; }
+  .foot { display:flex; justify-content:space-between; gap:8px; margin-top:16px; }
+  textarea { width:100%; min-height:90px; border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; resize:vertical; }
+  .hint { font-size:12.5px; color:var(--muted); margin-top:6px; }
+  .drop { border:2px dashed #c7cbd4; border-radius:10px; padding:26px; text-align:center; color:var(--muted); transition:.15s; cursor:pointer; }
+  .drop.over { border-color:var(--brand); background:#eef1fb; }
+  .drop input { margin-bottom:8px; }
+  .paper { display:flex; align-items:center; gap:10px; padding:9px 12px; border:1px solid var(--line); border-radius:8px; margin-bottom:8px; font-size:14px; }
+  .paper .badge { font-size:11px; padding:2px 8px; border-radius:999px; background:#eef1fb; color:var(--brand); white-space:nowrap; }
+  .paper .rm { margin-left:auto; border:0; background:none; color:var(--muted); cursor:pointer; }
+  .count { font-size:12.5px; color:var(--muted); margin-top:8px; }
+  .paper-ex { border:1px solid var(--line); border-radius:10px; margin-bottom:12px; overflow:hidden; }
+  .paper-ex .pe-head { padding:10px 14px; background:#fafbfc; font-weight:600; }
+  .pe-meta { padding:8px 14px; }
+  .pe-meta .row { display:flex; gap:10px; margin-bottom:7px; font-size:13.5px; }
+  .pe-meta .row b { min-width:96px; color:var(--muted); font-weight:600; }
+  .pe-meta q { display:block; font-style:italic; border-left:3px solid var(--brand); padding:2px 0 2px 10px; margin-top:4px; color:#3a4151; }
+  .gap { border:1px solid var(--line); border-radius:10px; margin-bottom:14px; overflow:hidden; }
+  .gap-head { padding:11px 14px; background:#fafbfc; font-weight:600; }
+  .prop { display:flex; gap:10px; align-items:flex-start; padding:11px 14px; border-top:1px solid var(--line); }
+  .prop input[type=radio] { margin-top:3px; }
+  .prop .p-title { font-weight:600; }
+  .prop .p-desc { font-size:13.5px; color:#3a4151; margin-top:3px; }
+  .prop .p-flag { font-size:11px; padding:2px 8px; border-radius:999px; margin-left:6px; white-space:nowrap; }
+  .flag.ok { background:#ebfbee; color:var(--ok); }
+  .flag.warn { background:#fff4e6; color:var(--warn); }
+  .flag.none { background:#f1f3f5; color:var(--muted); }
+  .p-evid { font-size:12.5px; margin-top:7px; }
+  .p-evid b, .p-src b { display:inline-block; color:var(--muted); font-weight:600; min-width:52px; }
+  .p-evid q { display:block; font-style:italic; border-left:3px solid var(--brand); padding:2px 0 2px 10px; margin-top:4px; color:#3a4151; }
+  .p-src { font-size:12.5px; color:var(--muted); margin-top:4px; }
+  .ed-label { font-size:13px; font-weight:600; margin:12px 0 5px; }
+  .ed-label:first-child { margin-top:0; }
+  .doi { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; color:var(--brand); background:#eef1fb; padding:2px 7px; border-radius:6px; }
+  .rec { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:10px; }
+  .rec .r-title { font-weight:600; }
+  .rec .r-desc { font-size:13.5px; color:#3a4151; margin-top:3px; }
+  .comment-box { background:#f8f9fb; border-left:4px solid var(--brand); border-radius:0 8px 8px 0; padding:14px; font-size:14px; white-space:pre-wrap; }
+  .modal { position:fixed; inset:0; background:rgba(16,24,40,.4); display:none; align-items:center; justify-content:center; z-index:20; }
+  .modal.open { display:flex; }
+  .modal-box { background:#fff; border-radius:14px; padding:22px; width:420px; max-width:92vw; box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  .field { margin-bottom:13px; }
+  .field label { display:block; font-size:13px; font-weight:600; margin-bottom:5px; }
+  .field input { width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font:inherit; }
+  .modal-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+  .spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .status { font-size:13px; margin-top:10px; color:var(--muted); }
+  .status.loading { color:var(--brand); }
+  .status.error { color:var(--danger); }
+  .note-fail { color:var(--danger); font-size:12.5px; }
+  #toast { position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(20px); background:#1c2333; color:#fff; padding:10px 16px; border-radius:8px; font-size:13.5px; opacity:0; pointer-events:none; transition:.2s; z-index:40; max-width:88vw; }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 data-i18n="app.title">AI Gap-Mining Assistant</h1>
+  <button class="btn" id="settingsBtn" data-i18n="app.settings">Settings</button>
+  <button class="btn" id="langToggle">中文</button>
+</header>
+
+<main>
+  <div class="stepper" id="stepper">
+    <button class="step-btn" data-step="1" data-i18n="step.1">1 · Topic</button>
+    <button class="step-btn" data-step="2" data-i18n="step.2">2 · Import</button>
+    <button class="step-btn" data-step="3" data-i18n="step.3">3 · Extract</button>
+    <button class="step-btn" data-step="4" data-i18n="step.4">4 · Gaps</button>
+    <button class="step-btn" data-step="5" data-i18n="step.5">5 · Proposal</button>
+    <button class="step-btn" data-step="6" data-i18n="step.6">6 · Comment</button>
+  </div>
+
+  <!-- STEP 1: Topic + recommend papers -->
+  <section class="card step active" data-step="1">
+    <h2 data-i18n="s1.title">Write your research topic</h2>
+    <textarea id="topicText" data-i18n-ph="s1.ph" placeholder="e.g. uncertainty quantification in generative molecular design"></textarea>
+    <div class="foot">
+      <button class="btn" id="skipRecBtn" data-i18n="s1.skip">Skip</button>
+      <button class="btn primary" id="recommendBtn" data-i18n="s1.recommend">Recommend papers</button>
+    </div>
+    <div class="status" id="recStatus"></div>
+    <div id="recList" style="margin-top:16px"></div>
+    <div id="recMoreWrap" style="display:none; margin-top:12px">
+      <button class="btn" id="showMoreBtn" data-i18n="s1.showMore">Show more</button>
+    </div>
+  </section>
+
+  <!-- STEP 2: Import -->
+  <section class="card step" data-step="2">
+    <h2 data-i18n="s2.title">Import literature (1–10 papers)</h2>
+    <div class="drop" id="dropzone" title="">
+      <div data-i18n="s2.drop">Drag &amp; drop PDF files here, or click to browse</div>
+      <input type="file" id="pdfInput" accept=".pdf" multiple style="margin-top:8px">
+    </div>
+    <div style="display:flex; gap:8px; margin-top:12px">
+      <button class="btn" id="pasteTabBtn" data-i18n="s2.paste">Paste text</button>
+      <button class="btn" id="bibBtn" data-i18n="s2.bib">Import BibTeX/RIS</button>
+    </div>
+    <div id="pasteArea" style="display:none; margin-top:12px">
+      <textarea id="pasteText" data-i18n-ph="s2.pastePh" placeholder="Paste title / abstract / full text…"></textarea>
+      <button class="btn" id="addPasteBtn" style="margin-top:8px" data-i18n="s2.addPaste">Add pasted text</button>
+    </div>
+    <input type="file" id="bibInput" accept=".bib,.ris,.txt" multiple style="display:none">
+    <div id="paperList" style="margin-top:14px"></div>
+    <div class="count" id="paperCount">0 papers added</div>
+    <div class="status" id="importStatus"></div>
+    <div class="foot">
+      <button class="btn" id="backFrom2" data-i18n="common.back">Back</button>
+      <button class="btn primary" id="toExtract" data-i18n="s2.extract">Extract evidence</button>
+    </div>
+  </section>
+
+  <!-- STEP 3: Extract -->
+  <section class="card step" data-step="3">
+    <h2 data-i18n="s3.title">Extraction — methodology · results · conclusion</h2>
+    <div id="extractList"></div>
+    <div class="status" id="extractStatus"></div>
+    <div class="foot">
+      <button class="btn" id="backFrom3" data-i18n="common.back">Back</button>
+      <button class="btn primary" id="toGaps" data-i18n="s3.gaps">Run gap analysis</button>
+    </div>
+  </section>
+
+  <!-- STEP 4: Gap analysis -->
+  <section class="card step" data-step="4">
+    <h2 data-i18n="s4.title">Research gaps &amp; proposals</h2>
+    <div id="gapList"></div>
+    <div class="status" id="gapStatus"></div>
+    <div class="foot">
+      <button class="btn" id="backFrom4" data-i18n="common.back">Back</button>
+      <button class="btn primary" id="toProposal" data-i18n="s4.choose">Select a proposal</button>
+    </div>
+  </section>
+
+  <!-- STEP 5: Proposal editor -->
+  <section class="card step" data-step="5">
+    <h2 data-i18n="s5.title">Refine the selected proposal</h2>
+    <div id="proposalPicker"></div>
+    <div id="proposalEditor" style="margin-top:16px"></div>
+    <div class="foot">
+      <button class="btn" id="backFrom5" data-i18n="common.back">Back</button>
+      <button class="btn primary" id="toComment" data-i18n="s5.finish">Finish &amp; get comment</button>
+    </div>
+  </section>
+
+  <!-- STEP 6: AI comment -->
+  <section class="card step" data-step="6">
+    <h2 data-i18n="s6.title">How your plan was made</h2>
+    <div class="ed-label" data-i18n="s6.finalDesc" style="margin-top:14px">Final proposal description</div>
+    <div id="finalDesc" style="white-space:pre-wrap; background:#f8f9fb; border:1px solid var(--line); border-radius:8px; padding:14px; font-size:14px"></div>
+    <div class="ed-label" data-i18n="s6.commentLabel" style="margin-top:14px">AI comment</div>
+    <div class="comment-box" id="commentBox"></div>
+    <div class="status" id="commentStatus"></div>
+    <div class="foot">
+      <button class="btn" id="backFrom6" data-i18n="common.back">Back</button>
+      <button class="btn primary" id="copyBtn" data-i18n="s6.copy">Copy report</button>
+    </div>
+  </section>
+</main>
+
+<!-- SETTINGS MODAL -->
+<div class="modal" id="settingsModal">
+  <div class="modal-box">
+    <h2 data-i18n="settings.title" style="margin-bottom:16px">LLM settings</h2>
+    <div class="field"><label data-i18n="settings.provider">Provider</label><input id="setProvider" value="OpenAI-compatible"></div>
+    <div class="field"><label data-i18n="settings.baseUrl">Base URL</label><input id="setBaseUrl" value="https://llmapi.paratera.com"></div>
+    <div class="field"><label data-i18n="settings.apiKey">API key</label><input id="setApiKey" type="password" placeholder="sk-…"></div>
+    <div class="field"><label data-i18n="settings.model">Model</label><input id="setModel" value="DeepSeek-V4.1-Flash"></div>
+    <div class="field"><label data-i18n="settings.timeout">Timeout (seconds)</label><input id="setTimeout" type="number" min="1" value="180"></div>
+    <div class="modal-actions">
+      <button class="btn" id="settingsCancel" data-i18n="common.cancel">Cancel</button>
+      <button class="btn primary" id="settingsSave" data-i18n="common.save">Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STR = {
+    en: {
+      "app.title":"AI Gap-Mining Assistant","app.settings":"Settings",
+      "step.1":"1 · Topic","step.2":"2 · Import","step.3":"3 · Extract","step.4":"4 · Gaps","step.5":"5 · Proposal","step.6":"6 · Comment",
+      "s1.title":"Write your research topic","s1.ph":"e.g. uncertainty quantification in generative molecular design","s1.recommend":"Recommend papers","s1.skip":"Skip",
+      "s1.recHint":"Papers you can download and upload in Step 2:",
+      "s1.searching":"Searching Crossref…","s1.empty":"No papers found. Try a different topic.","s1.error":"Recommendation failed: ","s1.showMore":"Show more",
+      "s2.title":"Import literature (1–10 papers)","s2.drop":"Drag & drop PDF files here, or click to browse","s2.paste":"Paste text","s2.bib":"Import BibTeX/RIS","s2.pastePh":"Paste title / abstract / full text…","s2.addPaste":"Add pasted text","s2.extract":"Extract evidence",
+      "s2.dupWarn":"Duplicate paper skipped","s2.capWarn":"Maximum 10 papers reached; extra blocked","s2.noText":"No extractable text (possibly a scanned PDF); skipped","s2.parseFail":"Parse failed","s2.processingPdf":"Reading PDF…",
+      "s3.title":"Extraction — methodology · results · conclusion","s3.gaps":"Run gap analysis",
+      "s3.progress":"Extracting paper {i}/{n}: {t}","s3.done":"Extraction complete.","s3.empty":"No evidence extracted yet.",
+      "s4.title":"Research gaps & proposals","s4.choose":"Select a proposal","s4.progress":"Analyzing research gaps…","s4.empty":"No gap analysis yet.",
+      "s5.title":"Refine the selected proposal","s5.finish":"Finish & get comment","s5.loading":"Generating proposal details…",
+      "s6.title":"How your plan was made","s6.copy":"Copy report","s6.finalDesc":"Final proposal description","s6.commentLabel":"AI comment","s6.progress":"Generating comment…",
+      "settings.title":"LLM settings","settings.provider":"Provider","settings.baseUrl":"Base URL","settings.apiKey":"API key","settings.model":"Model","settings.timeout":"Timeout (seconds)",
+      "common.back":"Back","common.cancel":"Cancel","common.save":"Save",
+      "rec.title":"Title","rec.desc":"Description","rec.doi":"DOI","rec.download":"download the PDF, then upload it in Step 2","rec.nodesc":"(no abstract)",
+      "m.methodology":"Methodology","m.results":"Results","m.conclusion":"Conclusion","m.quote":"Quote",
+      "m.quoteFailed":"quote failed verification — dropped","m.noText":"No extractable text (possibly a scanned PDF)",
+      "prop.flag.verified":"verified","prop.flag.notverified":"not verified","prop.source":"Source","prop.noevidence":"no evidence",
+      "ed.background":"Background","ed.objective":"Objective","ed.method":"Method","ed.data":"Data & plan","ed.outcome":"Expected outcome","ed.risks":"Risks","ed.notSpecified":"(not specified)",
+      "empty.proposals":"No proposals selected yet.","empty.gaps":"No research gaps yet.","gap.label":"Gap",
+      "msg.needTopic":"Please write a topic first.","msg.needPapers":"Add at least one paper first.","msg.needKey":"Set your API key in Settings first.",
+      "msg.needProposal":"Select a proposal first.","msg.network":"Network or CORS error. Check your endpoint and connection.","msg.timeout":"Request timed out.","msg.badjson":"The model returned invalid JSON (retried once).","msg.copied":"Report copied to clipboard.","msg.noText":"No papers with extractable text.",
+      "paper.pdf":"PDF","paper.paste":"Text","paper.bib":"Reference"
+    },
+    zh: {
+      "app.title":"AI 研究缺口挖掘助手","app.settings":"设置",
+      "step.1":"1 · 主题","step.2":"2 · 导入","step.3":"3 · 提取","step.4":"4 · 缺口","step.5":"5 · 方案","step.6":"6 · 点评",
+      "s1.title":"写下你的研究主题","s1.ph":"例如：生成式分子设计中的不确定性量化","s1.recommend":"推荐文献","s1.skip":"跳过",
+      "s1.recHint":"你可以在第 2 步下载并上传这些文献：",
+      "s1.searching":"正在检索 Crossref…","s1.empty":"未找到相关文献，换个主题试试。","s1.error":"推荐失败：","s1.showMore":"显示更多",
+      "s2.title":"导入文献（1–10 篇）","s2.drop":"将 PDF 文件拖拽到这里，或点击浏览","s2.paste":"粘贴文本","s2.bib":"导入 BibTeX/RIS","s2.pastePh":"在此粘贴标题 / 摘要 / 全文…","s2.addPaste":"添加粘贴文本","s2.extract":"提取证据",
+      "s2.dupWarn":"重复文献，已跳过","s2.capWarn":"最多 10 篇，已阻止超出部分","s2.noText":"未能提取到文本（可能是扫描版 PDF），已跳过","s2.parseFail":"解析失败","s2.processingPdf":"正在读取 PDF…",
+      "s3.title":"提取 — 研究方法 · 结果 · 结论","s3.gaps":"进行缺口分析",
+      "s3.progress":"正在提取第 {i}/{n} 篇：{t}","s3.done":"提取完成。","s3.empty":"尚未提取证据。",
+      "s4.title":"研究缺口与提案","s4.choose":"选择一个提案","s4.progress":"正在分析研究缺口…","s4.empty":"尚无缺口分析结果。",
+      "s5.title":"完善所选提案","s5.finish":"完成并获取点评","s5.loading":"正在生成提案详情…",
+      "s6.title":"你的计划是如何生成的","s6.copy":"复制报告","s6.finalDesc":"最终提案描述","s6.commentLabel":"AI 点评","s6.progress":"正在生成点评…",
+      "settings.title":"LLM 设置","settings.provider":"服务商","settings.baseUrl":"Base URL","settings.apiKey":"API 密钥","settings.model":"模型","settings.timeout":"超时时间（秒）",
+      "common.back":"返回","common.cancel":"取消","common.save":"保存",
+      "rec.title":"标题","rec.desc":"简介","rec.doi":"DOI","rec.download":"下载 PDF 后，在第 2 步上传","rec.nodesc":"（无摘要）",
+      "m.methodology":"研究方法","m.results":"结果","m.conclusion":"结论","m.quote":"引文",
+      "m.quoteFailed":"引文未通过验证 — 已移除","m.noText":"无可提取文本（可能是扫描版 PDF）",
+      "prop.flag.verified":"已验证","prop.flag.notverified":"未验证","prop.source":"来源","prop.noevidence":"无证据",
+      "ed.background":"背景","ed.objective":"目标","ed.method":"方法","ed.data":"数据与计划","ed.outcome":"预期成果","ed.risks":"风险","ed.notSpecified":"（未指定）",
+      "empty.proposals":"尚未选择提案。","empty.gaps":"尚无研究缺口。","gap.label":"缺口",
+      "msg.needTopic":"请先写下主题。","msg.needPapers":"请先添加至少一篇文献。","msg.needKey":"请先在设置中填写 API 密钥。",
+      "msg.needProposal":"请先选择一个提案。","msg.network":"网络或 CORS 错误，请检查端点设置与网络连接。","msg.timeout":"请求超时。","msg.badjson":"模型返回的 JSON 无效（已重试一次）。","msg.copied":"报告已复制到剪贴板。","msg.noText":"没有可提取文本的文献。",
+      "paper.pdf":"PDF","paper.paste":"文本","paper.bib":"参考文献"
+    }
+  };
+  var lang = "en";
+  function t(key){ return (STR[lang] && STR[lang][key]) || STR.en[key] || key; }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
+  function uiLangName(){ return (lang === "zh") ? "Chinese" : "English"; }
+
+  function applyLang(){
+    document.querySelectorAll("[data-i18n]").forEach(function(el){ el.textContent = t(el.getAttribute("data-i18n")); });
+    document.querySelectorAll("[data-i18n-ph]").forEach(function(el){ el.placeholder = t(el.getAttribute("data-i18n-ph")); });
+    document.getElementById("langToggle").textContent = (lang === "en") ? "中文" : "EN";
+    document.documentElement.lang = lang;
+    updateCount();
+  }
+  document.getElementById("langToggle").addEventListener("click", function(){ lang = (lang === "en") ? "zh" : "en"; applyLang(); renderAll(); });
+
+  /* ---- state ---- */
+  var papers = [];
+  var extractions = [];
+  var gaps = [];
+  var selectedProposalId = null;
+  var editedDescriptions = {};
+  var generatedDescriptions = {};
+  var pendingDetail = {};
+  var currentStep = 1;
+  var commentText = "";
+  var commentLoading = false;
+  var proposalCounter = 0;
+
+  var SETTINGS_KEY = "gapminer.settings";
+  var settings = loadSettings();
+
+  function loadSettings(){
+    var s = { provider:"OpenAI-compatible", baseUrl:"https://llmapi.paratera.com", apiKey:"", model:"DeepSeek-V4.1-Flash", timeout:180 };
+    try {
+      var raw = localStorage.getItem(SETTINGS_KEY);
+      if (raw) { var o = JSON.parse(raw); if (o && typeof o === "object") { s = Object.assign(s, o); } }
+    } catch (e) { /* ignore corrupt storage */ }
+    return s;
+  }
+  function saveSettings(){
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* storage unavailable */ }
+  }
+
+  /* ---- toast ---- */
+  var toastTimer = null;
+  function notify(msg){
+    var el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove("show"); }, 4200);
+  }
+  function setStatus(id, msg, cls){
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = msg || "";
+    el.className = "status" + (cls ? " " + cls : "");
+  }
+
+  /* ---- stepper ---- */
+  function goTo(step){
+    currentStep = step;
+    document.querySelectorAll(".step").forEach(function(s){ s.classList.remove("active"); });
+    document.querySelector('.step[data-step="'+step+'"]').classList.add("active");
+    document.querySelectorAll(".step-btn").forEach(function(b){
+      b.classList.toggle("active", +b.getAttribute("data-step") === step);
+      b.classList.toggle("done", +b.getAttribute("data-step") < step);
+    });
+    window.scrollTo({ top:0, behavior:"smooth" });
+  }
+  document.querySelectorAll(".step-btn").forEach(function(b){
+    b.addEventListener("click", function(){ goTo(+b.getAttribute("data-step")); });
+  });
+
+  /* ---- helpers ---- */
+  function norm(s){ return String(s == null ? "" : s).trim().toLowerCase().replace(/\s+/g, " "); }
+  function stripTags(s){ return String(s == null ? "" : s).replace(/<[^>]*>/g, " "); }
+  function snippet(s, n){
+    s = stripTags(s).replace(/\s+/g, " ").trim();
+    if (s.length > n) { s = s.slice(0, n).replace(/\s+\S*$/, "") + "…"; }
+    return s;
+  }
+
+  var LIG = { "ﬀ":"ff", "ﬁ":"fi", "ﬂ":"fl", "ﬃ":"ffi", "ﬄ":"ffl", "ﬅ":"st", "ﬆ":"st" };
+  function normalize(s){
+    return String(s == null ? "" : s)
+      .replace(/[ﬀ-ﬆ]/g, function(m){ return LIG[m] || m; })
+      .replace(/[‐‑‒–—]/g, "-")
+      .replace(/[‘’‚‛]/g, "'")
+      .replace(/[“”„‟]/g, '"')
+      .replace(/-\s*\n\s*/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  }
+
+  /* ---- LLM client (OpenAI-compatible) ---- */
+  function llmRaw(messages, temperature){
+    if (!settings.apiKey) { return Promise.reject(new Error("NO_KEY")); }
+    function attempt(){
+      var url = settings.baseUrl.replace(/\/+$/, "") + "/v1/chat/completions";
+      var timeoutSec = Number(settings.timeout);
+      if (!isFinite(timeoutSec) || timeoutSec <= 0) { timeoutSec = 180; }
+      var ctrl = new AbortController();
+      var timer = setTimeout(function(){ ctrl.abort(); }, Math.round(timeoutSec * 1000));
+      var req = fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + settings.apiKey },
+        body: JSON.stringify({ model: settings.model, messages: messages, temperature: (temperature == null ? 0.2 : temperature) }),
+        signal: ctrl.signal
+      });
+      return req.then(function(res){
+        clearTimeout(timer);
+        if (!res.ok) {
+          return res.text().catch(function(){ return ""; }).then(function(body){
+            throw new Error("HTTP " + res.status + (body ? " — " + body.slice(0, 200) : ""));
+          });
+        }
+        return res.json().catch(function(){ throw new Error("BAD_RESPONSE"); });
+      }).then(function(data){
+        var content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+        if (!content) { throw new Error("EMPTY_RESPONSE"); }
+        return content;
+      }).catch(function(err){
+        clearTimeout(timer);
+        if (err && (err.name === "AbortError" || err.message === "AbortError")) { throw new Error("TIMEOUT"); }
+        if (err && err.message === "NO_KEY") { throw err; }
+        if (err && (err instanceof TypeError)) { throw new Error("NETWORK"); }
+        if (err && err.message === "BAD_RESPONSE") { throw new Error("BAD_RESPONSE"); }
+        if (err && err.message === "EMPTY_RESPONSE") { throw err; }
+        if (err && /^HTTP /.test(err.message)) { throw err; }
+        throw new Error("NETWORK");
+      });
+    }
+    return attempt().catch(function(err){
+      if (err && err.message === "TIMEOUT") { return attempt(); }
+      throw err;
+    });
+  }
+
+  function parseJSON(text){
+    var s = String(text || "").trim();
+    s = s.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+    var start = s.indexOf("{");
+    var end = s.lastIndexOf("}");
+    if (start >= 0 && end > start) { s = s.slice(start, end + 1); }
+    try { return JSON.parse(s); }
+    catch (e) { return null; }
+  }
+
+  function llmJSON(messages, temperature){
+    return llmRaw(messages, temperature).then(function(raw){
+      var obj = parseJSON(raw);
+      if (obj != null) { return obj; }
+      var repair = messages.concat([
+        { role: "assistant", content: raw },
+        { role: "user", content: "Your previous response was not valid JSON. Return ONLY the requested JSON object — no markdown fences, no explanation." }
+      ]);
+      return llmRaw(repair, temperature).then(function(raw2){
+        var obj2 = parseJSON(raw2);
+        if (obj2 == null) { throw new Error("BAD_JSON"); }
+        return obj2;
+      });
+    });
+  }
+
+  function friendlyErr(err){
+    var m = err && err.message ? err.message : "Error";
+    if (m === "NO_KEY") return t("msg.needKey");
+    if (m === "TIMEOUT") return t("msg.timeout");
+    if (m === "NETWORK") return t("msg.network");
+    if (m === "BAD_JSON") return t("msg.badjson");
+    if (m === "BAD_RESPONSE") return t("msg.network");
+    if (m === "EMPTY_RESPONSE") return t("msg.network");
+    return m;
+  }
+
+  function promptKey(){ notify(t("msg.needKey")); openSettings(); }
+  function ensureConfig(){
+    if (!settings.apiKey) { promptKey(); return false; }
+    if (!settings.baseUrl) { promptKey(); return false; }
+    return true;
+  }
+
+  /* ---- settings modal ---- */
+  var modal = document.getElementById("settingsModal");
+  function openSettings(){
+    document.getElementById("setProvider").value = settings.provider;
+    document.getElementById("setBaseUrl").value = settings.baseUrl;
+    document.getElementById("setApiKey").value = settings.apiKey;
+    document.getElementById("setModel").value = settings.model;
+    document.getElementById("setTimeout").value = settings.timeout;
+    modal.classList.add("open");
+  }
+  document.getElementById("settingsBtn").addEventListener("click", openSettings);
+  document.getElementById("settingsCancel").addEventListener("click", function(){ modal.classList.remove("open"); });
+  document.getElementById("settingsSave").addEventListener("click", function(){
+    settings.provider = document.getElementById("setProvider").value.trim();
+    settings.baseUrl = document.getElementById("setBaseUrl").value.trim();
+    settings.apiKey = document.getElementById("setApiKey").value.trim();
+    settings.model = document.getElementById("setModel").value.trim();
+    settings.timeout = document.getElementById("setTimeout").value.trim();
+    saveSettings();
+    modal.classList.remove("open");
+  });
+
+  /* ---- STEP 1: recommend ---- */
+  var REC_ROWS = 5;
+  var recState = { topic: "", page: 0, hasMore: false, loading: false };
+  var recToken = 0;
+
+  document.getElementById("recommendBtn").addEventListener("click", function(){
+    var topic = document.getElementById("topicText").value.trim();
+    if (!topic) { notify(t("msg.needTopic")); return; }
+    recommend(topic);
+  });
+  document.getElementById("showMoreBtn").addEventListener("click", function(){
+    if (recState.loading || !recState.hasMore || !recState.topic) { return; }
+    fetchRecPage(recState.topic, recState.page, true, recToken);
+  });
+
+  function recommend(topic){
+    recToken++;
+    recState.topic = topic;
+    recState.page = 0;
+    recState.hasMore = false;
+    recState.loading = false;
+    var list = document.getElementById("recList");
+    list.innerHTML = "";
+    document.getElementById("recMoreWrap").style.display = "none";
+    setStatus("recStatus", t("s1.searching"), "loading");
+    fetchRecPage(topic, 0, false, recToken);
+  }
+
+  function cleanAbstract(s){ return stripTags(s).replace(/\s+/g, " ").trim(); }
+
+  function summarizeTitle(title){
+    var sys = "You are a concise research assistant. Given only the title of an academic paper, write a one-to-two sentence summary of what the paper is likely about. Do not invent specific findings or claims.";
+    var usr = "Paper title: " + title + "\n\nWrite the summary in " + uiLangName() + ".";
+    return llmRaw([{ role: "system", content: sys }, { role: "user", content: usr }], 0.4);
+  }
+
+  function renderRecItem(item, container){
+    var title = (item.title && item.title[0]) || "";
+    var doi = (item.DOI || "").replace(/^https?:\/\/doi\.org\//i, "");
+    var full = cleanAbstract(item.abstract);
+    var d = document.createElement("div"); d.className = "rec";
+    var html = "<div class='r-title'>" + esc(title || "—") + "</div>";
+    html += "<div class='r-desc'></div>";
+    html += "<div style='margin-top:6px'>";
+    if (doi) {
+      html += "<a class='doi' href='https://doi.org/" + encodeURIComponent(doi) + "' target='_blank' rel='noopener'>" + esc(t("rec.doi")) + ": " + esc(doi) + "</a> <span class='hint'>— " + esc(t("rec.download")) + "</span>";
+    }
+    html += "</div>";
+    d.innerHTML = html;
+    var descEl = d.querySelector(".r-desc");
+    if (full) {
+      descEl.textContent = full;
+    } else if (title) {
+      summarizeTitle(title).then(function(summary){
+        descEl.innerHTML = "<b>(AI Summary)</b> " + esc(summary);
+      }).catch(function(){
+        descEl.textContent = t("rec.nodesc");
+      });
+    } else {
+      descEl.textContent = t("rec.nodesc");
+    }
+    container.appendChild(d);
+  }
+
+  function fetchRecPage(topic, page, append, token){
+    if (recState.loading) { return; }
+    recState.loading = true;
+    var mb = document.getElementById("showMoreBtn");
+    if (append) { mb.disabled = true; }
+    var url = "https://api.crossref.org/works?query=" + encodeURIComponent(topic) +
+      "&rows=" + REC_ROWS + "&offset=" + (page * REC_ROWS) + "&select=title,DOI,abstract";
+    fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined })
+      .then(function(res){ if (!res.ok) { throw new Error("HTTP " + res.status); } return res.json(); })
+      .then(function(data){
+        if (token !== recToken) { return; }
+        recState.loading = false;
+        var items = (data && data.message && data.message.items) || [];
+        var list = document.getElementById("recList");
+        if (!append) {
+          list.innerHTML = "";
+          if (!items.length) {
+            setStatus("recStatus", t("s1.empty"), "");
+            document.getElementById("recMoreWrap").style.display = "none";
+            return;
+          }
+          setStatus("recStatus", "", "");
+          list.innerHTML = "<div class='hint' style='margin-bottom:10px'>" + esc(t("s1.recHint")) + "</div>";
+        }
+        items.forEach(function(item){ renderRecItem(item, list); });
+        recState.page = page + 1;
+        recState.hasMore = (items.length === REC_ROWS);
+        document.getElementById("recMoreWrap").style.display = recState.hasMore ? "block" : "none";
+        mb.disabled = false;
+      })
+      .catch(function(err){
+        if (token !== recToken) { return; }
+        recState.loading = false;
+        mb.disabled = false;
+        setStatus("recStatus", t("s1.error") + (err && err.message === "AbortError" ? t("msg.timeout") : (err && err.message) || ""), "error");
+      });
+  }
+  document.getElementById("skipRecBtn").addEventListener("click", function(){ goTo(2); });
+
+  /* ---- STEP 2: import ---- */
+  function addPaper(paper){
+    var key = norm(paper.title) || norm(paper.label);
+    if (!key) { return; }
+    if (papers.some(function(p){ return p.dupKey === key; })) { notify(t("s2.dupWarn") + ": " + (paper.title || paper.label)); return; }
+    if (papers.length >= 10) { notify(t("s2.capWarn")); return; }
+    paper.dupKey = key;
+    papers.push(paper);
+    renderPapers();
+  }
+  function removePaper(i){ papers.splice(i, 1); renderPapers(); }
+  function renderPapers(){
+    var list = document.getElementById("paperList"); list.innerHTML = "";
+    papers.forEach(function(p, i){
+      var d = document.createElement("div"); d.className = "paper";
+      var b = document.createElement("span"); b.className = "badge"; b.textContent = t("paper." + p.kind);
+      var n = document.createElement("span"); n.textContent = p.title || p.label || "—";
+      var rm = document.createElement("button"); rm.className = "rm"; rm.textContent = "✕"; rm.title = t("common.cancel");
+      rm.addEventListener("click", function(){ removePaper(i); });
+      d.appendChild(b); d.appendChild(n); d.appendChild(rm);
+      list.appendChild(d);
+    });
+    updateCount();
+  }
+  function updateCount(){
+    var n = papers.length;
+    document.getElementById("paperCount").textContent = (lang === "zh" ? "已添加 " : "") + n + (lang === "zh" ? " 篇" : " papers added");
+  }
+
+  var dz = document.getElementById("dropzone");
+  ["dragenter","dragover"].forEach(function(ev){
+    dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.add("over"); });
+  });
+  ["dragleave","drop"].forEach(function(ev){
+    dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.remove("over"); });
+  });
+  dz.addEventListener("click", function(e){ if (e.target.id !== "pdfInput") { document.getElementById("pdfInput").click(); } });
+  dz.addEventListener("drop", function(e){
+    Array.prototype.forEach.call(e.dataTransfer.files, function(f){ if (/\.pdf$/i.test(f.name)) { addPdfFile(f); } });
+  });
+  document.getElementById("pdfInput").addEventListener("change", function(e){
+    Array.prototype.forEach.call(e.target.files, function(f){ addPdfFile(f); });
+    e.target.value = "";
+  });
+
+  function addPdfFile(file){
+    setStatus("importStatus", t("s2.processingPdf") + " " + file.name, "loading");
+    extractPdfText(file).then(function(text){
+      setStatus("importStatus", "", "");
+      if (!text || !text.trim()) {
+        notify(t("s2.noText") + ": " + file.name);
+        return;
+      }
+      addPaper({ kind: "pdf", label: file.name, title: file.name.replace(/\.pdf$/i, ""), authors: "", year: "", doi: "", text: text });
+    }).catch(function(err){
+      setStatus("importStatus", t("s2.parseFail") + ": " + (err && err.message ? err.message : file.name), "error");
+    });
+  }
+
+  function extractPdfText(file){
+    if (!window.pdfjsLib) { return Promise.reject(new Error("pdf.js failed to load")); }
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    return file.arrayBuffer().then(function(buf){
+      return window.pdfjsLib.getDocument({ data: buf }).promise;
+    }).then(function(pdf){
+      var pagePromises = [];
+      var max = Math.min(pdf.numPages, 200);
+      for (var i = 1; i <= max; i++) {
+        pagePromises.push((function(n){
+          return pdf.getPage(n).then(function(page){
+            return page.getTextContent().then(function(content){
+              var s = "";
+              content.items.forEach(function(it){
+                s += it.str;
+                if (it.hasEOL) { s += "\n"; } else { s += " "; }
+              });
+              return s;
+            });
+          });
+        })(i));
+      }
+      return Promise.all(pagePromises).then(function(pages){ return pages.join("\n"); });
+    });
+  }
+
+  document.getElementById("pasteTabBtn").addEventListener("click", function(){
+    var a = document.getElementById("pasteArea");
+    a.style.display = (a.style.display === "none") ? "block" : "none";
+  });
+  document.getElementById("addPasteBtn").addEventListener("click", function(){
+    var v = document.getElementById("pasteText").value;
+    if (!v.trim()) { return; }
+    var firstLine = v.trim().split("\n")[0].trim();
+    var title = firstLine.slice(0, 120) || (lang === "zh" ? "粘贴文本" : "Pasted text");
+    addPaper({ kind: "paste", label: title, title: title, authors: "", year: "", doi: "", text: v });
+    document.getElementById("pasteText").value = "";
+  });
+  document.getElementById("bibBtn").addEventListener("click", function(){ document.getElementById("bibInput").click(); });
+  document.getElementById("bibInput").addEventListener("change", function(e){
+    var files = e.target.files;
+    Array.prototype.forEach.call(files, function(f){ importRefFile(f); });
+    e.target.value = "";
+  });
+
+  function importRefFile(file){
+    var reader = new FileReader();
+    reader.onload = function(){
+      var text = String(reader.result || "");
+      var recs = [];
+      var ext = (file.name.split(".").pop() || "").toLowerCase();
+      try {
+        if (ext === "bib") { recs = parseBibtex(text); }
+        else if (ext === "ris") { recs = parseRis(text); }
+        else { recs = [parseTxt(text)]; }
+      } catch (err) {
+        setStatus("importStatus", t("s2.parseFail") + ": " + file.name, "error");
+        return;
+      }
+      var added = 0;
+      recs.forEach(function(r){ if (r && r.title) { addPaper({ kind: "bib", label: r.title, title: r.title, authors: r.authors || "", year: r.year || "", doi: r.doi || "", text: r.text || "" }); added++; } });
+      if (!added) { notify(t("s2.parseFail") + ": " + file.name); }
+      else { setStatus("importStatus", "", ""); }
+    };
+    reader.onerror = function(){ setStatus("importStatus", t("s2.parseFail") + ": " + file.name, "error"); };
+    reader.readAsText(file);
+  }
+
+  function cleanBraces(s){ return String(s || "").replace(/[{}]/g, "").trim(); }
+  function refText(fields){
+    var L = [];
+    if (fields.title) L.push("Title: " + fields.title);
+    if (fields.author) L.push("Authors: " + fields.author);
+    if (fields.year) L.push("Year: " + fields.year);
+    if (fields.abstract) L.push("Abstract: " + fields.abstract);
+    return L.join("\n");
+  }
+  function parseBibtex(str){
+    var out = [];
+    var entries = str.split(/\n(?=@)/);
+    entries.forEach(function(entry){
+      var m = entry.match(/@\w+\s*\{\s*([^,]*),/);
+      if (!m) { return; }
+      var fields = {};
+      var fre = /(\w+)\s*=\s*[{"]([\s\S]*?)[}"]/g, fm;
+      while ((fm = fre.exec(entry))) { fields[fm[1].toLowerCase()] = fm[2]; }
+      if (!fields.title) { return; }
+      out.push({ title: cleanBraces(fields.title), authors: cleanBraces(fields.author), year: cleanBraces(fields.year), doi: cleanBraces(fields.doi), text: refText(fields) });
+    });
+    return out;
+  }
+  function parseRis(str){
+    var out = [];
+    var records = [];
+    var current = [];
+    str.split(/\r?\n/).forEach(function(line){
+      if (/^ER\s*-/.test(line)) { if (current.length) { records.push(current); current = []; } return; }
+      if (/^TY\s*-/.test(line) && current.length) { records.push(current); current = []; }
+      current.push(line);
+    });
+    if (current.length) { records.push(current); }
+    records.forEach(function(rec){
+      var fields = {};
+      rec.forEach(function(line){
+        var m = line.match(/^([A-Z0-9]{2})\s*-\s?(.*)$/);
+        if (m) { fields[m[1].toLowerCase()] = m[2].trim(); }
+      });
+      if (!fields.ti) { return; }
+      out.push({ title: fields.ti, authors: fields.au || "", year: fields.py || "", doi: fields.do || "", text: refText({ title: fields.ti, author: fields.au, year: fields.py, abstract: fields.ab }) });
+    });
+    return out;
+  }
+  function parseTxt(str){
+    var firstLine = str.trim().split("\n")[0].trim();
+    return { title: firstLine.slice(0, 120) || "TXT", authors: "", year: "", doi: "", text: str };
+  }
+
+  /* ---- STEP 3: extraction ---- */
+  document.getElementById("toExtract").addEventListener("click", function(){ runExtraction(); });
+  function runExtraction(){
+    if (papers.length < 1) { notify(t("msg.needPapers")); return; }
+    if (!ensureConfig()) { return; }
+    var withText = papers.filter(function(p){ return (p.text || "").trim().length >= 50; });
+    if (withText.length === 0) { notify(t("msg.noText")); return; }
+    goTo(3);
+    var list = document.getElementById("extractList");
+    list.innerHTML = "";
+    setStatus("extractStatus", "", "");
+    extractions = [];
+    var chain = Promise.resolve();
+    papers.forEach(function(paper, i){
+      chain = chain.then(function(){
+        if ((paper.text || "").trim().length < 50) {
+          extractions.push({ title: paper.title, authors: paper.authors || "", year: paper.year || "", methodology: "", results: "", conclusion: "", quote: "", verified: false, error: t("m.noText") });
+          renderExtract();
+          return;
+        }
+        setStatus("extractStatus", t("s3.progress").replace("{i}", i + 1).replace("{n}", papers.length).replace("{t}", paper.title || paper.label), "loading");
+        return extractOne(paper).then(function(ex){
+          extractions.push(ex);
+          renderExtract();
+        }).catch(function(err){
+          extractions.push({ title: paper.title, authors: paper.authors || "", year: paper.year || "", methodology: "", results: "", conclusion: "", quote: "", verified: false, error: friendlyErr(err) });
+          renderExtract();
+        });
+      });
+    });
+    chain.then(function(){ setStatus("extractStatus", t("s3.done"), ""); });
+  }
+
+  function extractOne(paper){
+    var text = paper.text.slice(0, 14000);
+    var sys = "You are an evidence extraction engine for scientific papers. Extract only what is present in the provided text. Respond with STRICT JSON only — no markdown fences, no commentary.";
+    var usr = "Paper metadata:\nTitle: " + (paper.title || "") + "\nAuthors: " + (paper.authors || "") + "\nYear: " + (paper.year || "") + "\n\nPaper text:\n" + text + "\n\nReturn STRICT JSON with exactly these keys:\n{\"methodology\":\"...\",\"results\":\"...\",\"conclusion\":\"...\",\"quote\":\"<one verbatim sentence copied exactly from the paper text above>\"}\n\nWrite the \"methodology\", \"results\", and \"conclusion\" fields in " + uiLangName() + " (the current UI language), regardless of the paper's original language. The quote MUST be copied verbatim from the paper text above, in the paper's original language, and must never be translated.";
+    return llmJSON([{ role: "system", content: sys }, { role: "user", content: usr }], 0.1).then(function(obj){
+      var quote = String((obj && obj.quote) || "").trim();
+      var fullNorm = normalize(paper.text);
+      var quoteNorm = normalize(quote);
+      var ok = quote.length > 0 && fullNorm.indexOf(quoteNorm) !== -1;
+      return {
+        title: paper.title || "", authors: paper.authors || "", year: paper.year || "",
+        methodology: String((obj && obj.methodology) || ""),
+        results: String((obj && obj.results) || ""),
+        conclusion: String((obj && obj.conclusion) || ""),
+        quote: ok ? quote : "",
+        verified: ok,
+        error: null
+      };
+    });
+  }
+
+  function renderExtract(){
+    var list = document.getElementById("extractList"); list.innerHTML = "";
+    if (!extractions.length) { list.innerHTML = "<div class='hint'>" + esc(t("s3.empty")) + "</div>"; return; }
+    extractions.forEach(function(p){
+      var d = document.createElement("div"); d.className = "paper-ex";
+      var head = document.createElement("div"); head.className = "pe-head";
+      var headText = p.title || "—";
+      if (p.authors || p.year) { headText += " (" + [p.authors, p.year].filter(Boolean).join(", ") + ")"; }
+      head.textContent = headText;
+      var meta = document.createElement("div"); meta.className = "pe-meta";
+      if (p.error) {
+        meta.innerHTML = "<div class='note-fail'>" + esc(p.error) + "</div>";
+      } else {
+        var quoteRow;
+        if (p.verified && p.quote) {
+          quoteRow = "<div class='row'><b>" + esc(t("m.quote")) + "</b><q>" + esc(p.quote) + "</q></div>";
+        } else {
+          quoteRow = "<div class='row'><b>" + esc(t("m.quote")) + "</b><span class='hint'>—</span></div>";
+        }
+        meta.innerHTML =
+          "<div class='row'><b>" + esc(t("m.methodology")) + "</b><span>" + esc(p.methodology || "—") + "</span></div>" +
+          "<div class='row'><b>" + esc(t("m.results")) + "</b><span>" + esc(p.results || "—") + "</span></div>" +
+          "<div class='row'><b>" + esc(t("m.conclusion")) + "</b><span>" + esc(p.conclusion || "—") + "</span></div>" +
+          quoteRow;
+      }
+      d.appendChild(head); d.appendChild(meta); list.appendChild(d);
+    });
+  }
+
+  /* ---- STEP 4: gap analysis ---- */
+  document.getElementById("toGaps").addEventListener("click", function(){
+    if (!extractions.length || papers.length < 1) { notify(t("msg.needPapers")); return; }
+    runGapAnalysis();
+  });
+  function runGapAnalysis(){
+    if (!ensureConfig()) { return; }
+    goTo(4);
+    document.getElementById("gapList").innerHTML = "";
+    setStatus("gapStatus", t("s4.progress"), "loading");
+    var sys = "You are a rigorous research gap-mining assistant. Use only the evidence provided; do not invent references, DOIs, or quotations.";
+    var usr = "Here is the extracted evidence from the papers:\n\n" + buildEvidenceText() + "\nIdentify 2-4 research gaps and, for each, 1-3 concrete research proposals. For every proposal, also include a verbatim quote copied from the evidence above and the source paper it was drawn from (use the paper number and title shown in the evidence; prefer copying from a \"Verified quote\" line).\n\nWrite the proposal text fields (title, short_description) in " + uiLangName() + " (the current UI language). The quote must remain verbatim in its original language.\n\nRespond with STRICT JSON only (no markdown, no commentary):\n{\"gaps\":[{\"description\":\"...\",\"proposals\":[{\"title\":\"...\",\"short_description\":\"...\",\"quote\":\"<one verbatim sentence copied from the evidence above>\",\"source\":\"<paper number and title, e.g. Paper 2: Some Title>\"}]}]}\n\nThe quote MUST be copied verbatim from the evidence above; if no verbatim sentence supports a proposal, leave quote as an empty string.";
+    llmJSON([{ role: "system", content: sys }, { role: "user", content: usr }], 0.3).then(function(obj){
+      gaps = normalizeGaps(obj);
+      setStatus("gapStatus", "", "");
+      renderGaps();
+    }).catch(function(err){
+      setStatus("gapStatus", friendlyErr(err), "error");
+    });
+  }
+
+  function buildEvidenceText(){
+    var L = [];
+    extractions.forEach(function(e, i){
+      if (e.error) { return; }
+      L.push("### Paper " + (i + 1) + ": " + (e.title || ""));
+      if (e.authors) { L.push("Authors: " + e.authors); }
+      if (e.year) { L.push("Year: " + e.year); }
+      L.push("Methodology: " + (e.methodology || ""));
+      L.push("Results: " + (e.results || ""));
+      L.push("Conclusion: " + (e.conclusion || ""));
+      if (e.verified && e.quote) { L.push("Verified quote: \"" + e.quote + "\""); }
+      L.push("");
+    });
+    return L.join("\n");
+  }
+
+  function verifyProposalQuote(quote, paperNorms){
+    var q = normalize(quote);
+    if (!q) { return null; }
+    for (var i = 0; i < paperNorms.length; i++) {
+      if (paperNorms[i].normText.indexOf(q) !== -1) { return paperNorms[i]; }
+    }
+    return null;
+  }
+
+  function normalizeGaps(obj){
+    var paperNorms = papers.map(function(p){
+      return { title: p.title || p.label || "", doi: p.doi || "", normText: normalize(p.text) };
+    });
+    var gs = (obj && Array.isArray(obj.gaps)) ? obj.gaps : [];
+    var out = [];
+    gs.forEach(function(g){
+      if (!g || !g.description) { return; }
+      var props = (Array.isArray(g.proposals) ? g.proposals : []).map(function(p){
+        if (!p || !String((p && p.title) || "")) { return null; }
+        var quote = String((p && p.quote) || "").trim();
+        var source = String((p && p.source) || "").trim();
+        var match = verifyProposalQuote(quote, paperNorms);
+        var verified = quote.length > 0 && source.length > 0 && !!match;
+        return {
+          id: "p" + (++proposalCounter),
+          title: String(p.title || ""),
+          short_description: String(p.short_description || ""),
+          background: String(p.background || ""),
+          objective: String(p.objective || ""),
+          method: String(p.method || ""),
+          data_plan: String(p.data_plan || ""),
+          expected_outcome: String(p.expected_outcome || ""),
+          risks: String(p.risks || ""),
+          quote: verified ? quote : "",
+          source: verified ? source : "",
+          sourceDoi: (verified && match) ? match.doi : "",
+          verified: verified
+        };
+      }).filter(Boolean);
+      out.push({ description: String(g.description), proposals: props });
+    });
+    return out;
+  }
+
+  function renderGaps(){
+    var list = document.getElementById("gapList"); list.innerHTML = "";
+    if (!gaps.length) { list.innerHTML = "<div class='hint'>" + esc(t("empty.gaps")) + "</div>"; return; }
+    gaps.forEach(function(g, gi){
+      var d = document.createElement("div"); d.className = "gap";
+      var head = document.createElement("div"); head.className = "gap-head";
+      head.textContent = t("gap.label") + " " + (gi + 1) + ": " + g.description;
+      d.appendChild(head);
+      g.proposals.forEach(function(p){
+        var row = document.createElement("div"); row.className = "prop";
+        var radio = document.createElement("input"); radio.type = "radio"; radio.name = "proposal"; radio.value = p.id;
+        radio.checked = (selectedProposalId === p.id);
+        radio.addEventListener("change", function(){ selectedProposalId = p.id; });
+        var body = document.createElement("div");
+        var flag = p.verified
+          ? "<span class='p-flag flag ok'>" + esc(t("prop.flag.verified")) + "</span>"
+          : "<span class='p-flag flag warn'>" + esc(t("prop.flag.notverified")) + "</span>";
+        var evid = "";
+        if (p.verified && p.quote) {
+          evid = "<div class='p-evid'><b>" + esc(t("m.quote")) + "</b><q>" + esc(p.quote) + "</q></div>";
+          var src = p.sourceDoi
+            ? "<a class='doi' href='https://doi.org/" + encodeURIComponent(p.sourceDoi) + "' target='_blank' rel='noopener'>" + esc(p.source) + "</a>"
+            : "<span>" + esc(p.source || "—") + "</span>";
+          evid += "<div class='p-src'><b>" + esc(t("prop.source")) + "</b> " + src + "</div>";
+        } else {
+          evid = "<div class='p-evid note-fail'>" + esc(t("prop.noevidence")) + "</div>";
+        }
+        body.innerHTML = "<span class='p-title'>" + esc(p.title) + "</span>" + flag + "<div class='p-desc'>" + esc(p.short_description) + "</div>" + evid;
+        row.appendChild(radio); row.appendChild(body); d.appendChild(row);
+      });
+      list.appendChild(d);
+    });
+  }
+
+  /* ---- STEP 5: proposal editor ---- */
+  function findProposal(id){
+    for (var i = 0; i < gaps.length; i++) {
+      for (var j = 0; j < gaps[i].proposals.length; j++) {
+        if (gaps[i].proposals[j].id === id) { return { gap: gaps[i], p: gaps[i].proposals[j] }; }
+      }
+    }
+    return null;
+  }
+  function fillDesc(val, fallback){
+    var s = String(val == null ? "" : val).trim();
+    return s || fallback;
+  }
+  function buildFullDesc(gap, p){
+    var na = t("ed.notSpecified");
+    var gen = generatedDescriptions[p.id] || {};
+    return [
+      t("ed.background") + ":\n" + fillDesc(gen.background || p.background, gap.description || na),
+      t("ed.objective") + ":\n" + fillDesc(gen.objective || p.objective, p.title || na),
+      t("ed.method") + ":\n" + fillDesc(gen.method || p.method, p.short_description || na),
+      t("ed.data") + ":\n" + fillDesc(gen.data_plan || p.data_plan, na),
+      t("ed.outcome") + ":\n" + fillDesc(gen.expected_outcome || p.expected_outcome, na),
+      t("ed.risks") + ":\n" + fillDesc(gen.risks || p.risks, na)
+    ].join("\n\n");
+  }
+  function getFinalText(){
+    var sel = findProposal(selectedProposalId);
+    if (!sel) { return ""; }
+    return editedDescriptions[selectedProposalId] || buildFullDesc(sel.gap, sel.p);
+  }
+
+  document.getElementById("toProposal").addEventListener("click", function(){
+    if (!gaps.length) { notify(t("msg.needPapers")); return; }
+    if (!selectedProposalId) {
+      for (var i = 0; i < gaps.length; i++) { if (gaps[i].proposals.length) { selectedProposalId = gaps[i].proposals[0].id; break; } }
+    }
+    renderGaps(); renderProposalEditor(); goTo(5);
+  });
+
+  function renderProposalEditor(){
+    var picker = document.getElementById("proposalPicker"); picker.innerHTML = "";
+    var ed = document.getElementById("proposalEditor"); ed.innerHTML = "";
+    var sel = findProposal(selectedProposalId);
+    if (!sel) { ed.innerHTML = "<div class='hint'>" + esc(t("empty.proposals")) + "</div>"; return; }
+    picker.innerHTML = "<div class='rec'><div class='r-title'>" + esc(sel.p.title) + "</div><div class='r-desc'>" + esc(sel.p.short_description) + "</div></div>";
+    var ta = document.createElement("textarea");
+    ta.id = "proposalText";
+    ta.style.minHeight = "360px";
+    ta.value = editedDescriptions[selectedProposalId] || buildFullDesc(sel.gap, sel.p);
+    ta.addEventListener("input", function(){ editedDescriptions[selectedProposalId] = ta.value; });
+    ed.appendChild(ta);
+  }
+
+  /* ---- STEP 6: comment ---- */
+  document.getElementById("toComment").addEventListener("click", function(){
+    var ta = document.getElementById("proposalText");
+    if (ta && selectedProposalId) { editedDescriptions[selectedProposalId] = ta.value; }
+    renderComment(); goTo(6);
+    generateComment();
+  });
+
+  function renderComment(){
+    var finalText = getFinalText();
+    document.getElementById("finalDesc").textContent = finalText || "—";
+    document.getElementById("commentBox").textContent = commentText || "";
+  }
+
+  function generateComment(){
+    if (commentLoading) { return; }
+    if (!ensureConfig()) { return; }
+    var sel = findProposal(selectedProposalId);
+    if (!sel) { setStatus("commentStatus", t("msg.needProposal"), "error"); return; }
+    commentLoading = true;
+    setStatus("commentStatus", t("s6.progress"), "loading");
+    var finalText = getFinalText();
+    var sys = "You are a research advisor. Write a brief, honest comment (2-4 sentences) on how the following research plan was made.";
+    var usr = "Final proposal description:\n" + finalText + "\n\nWrite a short comment on how this plan was made.";
+    llmRaw([{ role: "system", content: sys }, { role: "user", content: usr }], 0.5).then(function(text){
+      commentText = text;
+      document.getElementById("commentBox").textContent = text;
+      setStatus("commentStatus", "", "");
+      commentLoading = false;
+    }).catch(function(err){
+      setStatus("commentStatus", friendlyErr(err), "error");
+      commentLoading = false;
+    });
+  }
+
+  /* ---- copy report ---- */
+  document.getElementById("copyBtn").addEventListener("click", function(){
+    copyText(buildReport());
+    notify(t("msg.copied"));
+  });
+  function buildReport(){
+    var L = [];
+    L.push(t("app.title")); L.push("");
+    L.push(t("s1.title") + ": " + (document.getElementById("topicText").value.trim() || "—")); L.push("");
+    gaps.forEach(function(g, gi){
+      L.push(t("gap.label") + " " + (gi + 1) + ": " + g.description);
+      g.proposals.forEach(function(p){
+        L.push("  - " + p.title + (p.verified ? " [" + t("prop.flag.verified") + "]" : " [" + t("prop.flag.notverified") + "]"));
+        if (p.short_description) { L.push("    " + p.short_description); }
+      });
+      L.push("");
+    });
+    var sel = findProposal(selectedProposalId);
+    if (sel) {
+      L.push(t("s5.title") + ": " + sel.p.title);
+      L.push(getFinalText());
+      L.push("");
+    }
+    if (commentText) { L.push(t("s6.title") + ": " + commentText); }
+    return L.join("\n");
+  }
+  function copyText(text){
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(function(){ fallbackCopy(text); });
+    } else {
+      fallbackCopy(text);
+    }
+  }
+  function fallbackCopy(text){
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) { /* ignore */ }
+    document.body.removeChild(ta);
+  }
+
+  /* ---- navigation ---- */
+  document.getElementById("backFrom2").addEventListener("click", function(){ goTo(1); });
+  document.getElementById("backFrom3").addEventListener("click", function(){ goTo(2); });
+  document.getElementById("backFrom4").addEventListener("click", function(){ goTo(3); });
+  document.getElementById("backFrom5").addEventListener("click", function(){ goTo(4); });
+  document.getElementById("backFrom6").addEventListener("click", function(){ goTo(5); });
+
+  function renderAll(){
+    renderPapers();
+    renderExtract();
+    renderGaps();
+    renderProposalEditor();
+    renderComment();
+  }
+
+  /* ---- init ---- */
+  applyLang();
+  renderAll();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Gap-Mining Assistant · Prototype</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #1c2333; --muted: #6b7280;
+    --brand: #3b5bdb; --brand-2: #4c6ef5; --line: #e5e7eb;
+    --ok: #2f9e44; --warn: #e8590c; --danger: #c92a2a;
+    --radius: 12px; --shadow: 0 1px 3px rgba(16,24,40,.08), 0 8px 24px rgba(16,24,40,.06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+      "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--ink);
+    line-height: 1.55;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px; padding: 14px 22px;
+    background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5;
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; flex: 1; }
+  .btn {
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500;
+  }
+  .btn:hover { border-color: #c7cbd4; }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .btn.primary:hover { background: var(--brand-2); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 22px 64px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; margin-bottom: 20px; }
+  h2 { font-size: 15px; margin: 0 0 14px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tabs .btn.active { background: #eef1fb; border-color: var(--brand); color: var(--brand); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  textarea { width: 100%; min-height: 110px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: inherit; resize: vertical; }
+  .drop { border: 1.5px dashed #c7cbd4; border-radius: 8px; padding: 20px; text-align: center; color: var(--muted); }
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  #paperList { margin: 14px 0 0; }
+  .paper { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; font-size: 14px; }
+  .paper .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #eef1fb; color: var(--brand); white-space: nowrap; }
+  .paper .rm { margin-left: auto; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 14px; }
+  .count { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  .gap { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 14px; overflow: hidden; }
+  .gap-head { padding: 12px 14px; background: #fafbfc; font-weight: 600; }
+  .topic { border-top: 1px solid var(--line); }
+  .topic-head { display: flex; align-items: center; gap: 10px; padding: 11px 14px; cursor: pointer; font-weight: 500; }
+  .topic-head:hover { background: #f8f9fb; }
+  .topic .flag { font-size: 11px; padding: 2px 8px; border-radius: 999px; }
+  .flag.ok { background: #ebfbee; color: var(--ok); }
+  .flag.warn { background: #fff4e6; color: var(--warn); }
+  .topic .chev { margin-left: auto; color: var(--muted); }
+  .topic-body { display: none; padding: 4px 14px 14px; }
+  .topic.open .topic-body { display: block; }
+  .ev { border-left: 3px solid var(--brand); background: #f8f9fb; border-radius: 0 8px 8px 0; padding: 10px 12px; margin-top: 10px; }
+  .ev q { font-style: italic; display: block; margin-bottom: 6px; }
+  .ev .src { font-size: 12.5px; color: var(--muted); }
+  .rationale { font-size: 13.5px; color: #3a4151; margin-top: 8px; }
+  .empty-ev { font-size: 13px; color: var(--warn); margin-top: 8px; }
+  /* modal */
+  .modal { position: fixed; inset: 0; background: rgba(16,24,40,.4); display: none; align-items: center; justify-content: center; z-index: 20; }
+  .modal.open { display: flex; }
+  .modal-box { background: #fff; border-radius: 14px; padding: 22px; width: 420px; max-width: 92vw; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+  .field { margin-bottom: 13px; }
+  .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+  .field input { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 data-i18n="app.title">AI Gap-Mining Assistant</h1>
+  <button class="btn" id="settingsBtn" data-i18n="app.settings">Settings</button>
+  <button class="btn" id="langToggle">中文</button>
+</header>
+
+<main>
+  <!-- INPUT -->
+  <section class="card">
+    <h2 data-i18n="input.title">Add literature (1–10 papers)</h2>
+    <div class="tabs">
+      <button class="btn active" data-tab="pdf" data-i18n="input.pdfTab">Upload PDF</button>
+      <button class="btn" data-tab="paste" data-i18n="input.pasteTab">Paste text</button>
+      <button class="btn" data-tab="bib" data-i18n="input.bibTab">Import reference</button>
+    </div>
+
+    <div class="panel active" id="panel-pdf">
+      <div class="drop">
+        <input type="file" id="pdfInput" accept=".pdf" multiple style="margin-bottom:6px">
+        <div data-i18n="input.pdfHint">Select one or more PDF files — only the file list is shown (body text is not parsed in the prototype).</div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-paste">
+      <textarea id="pasteText" data-i18n-ph="input.pastePh" placeholder="Paste title / abstract / full text here…"></textarea>
+      <div class="hint" data-i18n="input.pasteHint">Each pasted block is treated as one paper.</div>
+      <button class="btn" id="addPasteBtn" style="margin-top:8px" data-i18n="input.addPaste">Add pasted text</button>
+    </div>
+
+    <div class="panel" id="panel-bib">
+      <div class="drop">
+        <input type="file" id="bibInput" accept=".bib,.ris,.txt" multiple style="margin-bottom:6px">
+        <div data-i18n="input.bibHint">Import BibTeX / RIS / TXT (incl. Web of Science export). Only the file list is shown.</div>
+      </div>
+    </div>
+
+    <div id="paperList"></div>
+    <div class="count" id="paperCount" data-i18n="input.count">0 papers added</div>
+
+    <button class="btn primary" id="analyzeBtn" style="margin-top:14px; width:100%" disabled data-i18n="input.analyze">Analyze</button>
+  </section>
+
+  <!-- REPORT -->
+  <section class="card" id="reportSection" hidden>
+    <h2 data-i18n="report.title">Gap-analysis report</h2>
+    <div id="report"></div>
+    <button class="btn" id="copyBtn" style="margin-top:14px" data-i18n="report.copy">Copy report</button>
+  </section>
+</main>
+
+<!-- SETTINGS MODAL -->
+<div class="modal" id="settingsModal">
+  <div class="modal-box">
+    <h2 data-i18n="settings.title" style="margin-bottom:16px">LLM settings</h2>
+    <div class="field">
+      <label data-i18n="settings.provider">Provider</label>
+      <input id="setProvider" value="OpenAI-compatible">
+    </div>
+    <div class="field">
+      <label data-i18n="settings.baseUrl">Base URL</label>
+      <input id="setBaseUrl" value="https://llmapi.paratera.com">
+    </div>
+    <div class="field">
+      <label data-i18n="settings.apiKey">API key</label>
+      <input id="setApiKey" type="password" placeholder="sk-…">
+    </div>
+    <div class="field">
+      <label data-i18n="settings.model">Model</label>
+      <input id="setModel" value="DeepSeek-V4.1-Flash">
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="settingsCancel" data-i18n="common.cancel">Cancel</button>
+      <button class="btn primary" id="settingsSave" data-i18n="common.save">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------------- i18n ---------------- */
+  var STR = {
+    en: {
+      "app.title": "AI Gap-Mining Assistant",
+      "app.settings": "Settings",
+      "input.title": "Add literature (1–10 papers)",
+      "input.pdfTab": "Upload PDF",
+      "input.pasteTab": "Paste text",
+      "input.bibTab": "Import reference",
+      "input.pdfHint": "Select one or more PDF files — only the file list is shown (body text is not parsed in the prototype).",
+      "input.pastePh": "Paste title / abstract / full text here…",
+      "input.pasteHint": "Each pasted block is treated as one paper.",
+      "input.addPaste": "Add pasted text",
+      "input.bibHint": "Import BibTeX / RIS / TXT (incl. Web of Science export). Only the file list is shown.",
+      "input.count": "{n} papers added",
+      "input.analyze": "Analyze",
+      "report.title": "Gap-analysis report",
+      "report.copy": "Copy report",
+      "settings.title": "LLM settings",
+      "settings.provider": "Provider",
+      "settings.baseUrl": "Base URL",
+      "settings.apiKey": "API key",
+      "settings.model": "Model",
+      "common.cancel": "Cancel",
+      "common.save": "Save",
+      "report.gap": "Gap",
+      "report.verified": "verified",
+      "report.notVerified": "not verified",
+      "report.noEvidence": "This topic's quotation could not be traced to the source papers, so it has been flagged and its evidence removed.",
+      "report.rationale": "Why",
+      "report.copyDone": "Copied to clipboard",
+      "report.empty": "No report yet. Add papers and click Analyze.",
+      "msg.needKey": "Set your API key in Settings first.",
+      "msg.needPapers": "Add at least one paper first.",
+      "msg.analyzing": "Analyzing…",
+      "paper.pdf": "PDF",
+      "paper.paste": "Text",
+      "paper.bib": "Reference",
+      "badge.paper": "paper"
+    },
+    zh: {
+      "app.title": "AI 研究缺口挖掘助手",
+      "app.settings": "设置",
+      "input.title": "添加文献（1–10 篇）",
+      "input.pdfTab": "上传 PDF",
+      "input.pasteTab": "粘贴文本",
+      "input.bibTab": "导入参考文献",
+      "input.pdfHint": "选择一个或多个 PDF 文件——原型中仅显示文件列表（不解析正文）。",
+      "input.pastePh": "在此粘贴标题 / 摘要 / 全文…",
+      "input.pasteHint": "每一段粘贴文本视为一篇文献。",
+      "input.addPaste": "添加粘贴文本",
+      "input.bibHint": "导入 BibTeX / RIS / TXT（含 Web of Science 导出文件）。仅显示文件列表。",
+      "input.count": "已添加 {n} 篇",
+      "input.analyze": "分析",
+      "report.title": "研究缺口分析报告",
+      "report.copy": "复制报告",
+      "settings.title": "LLM 设置",
+      "settings.provider": "服务商",
+      "settings.baseUrl": "Base URL",
+      "settings.apiKey": "API 密钥",
+      "settings.model": "模型",
+      "common.cancel": "取消",
+      "common.save": "保存",
+      "report.gap": "缺口",
+      "report.verified": "已验证",
+      "report.notVerified": "未验证",
+      "report.noEvidence": "该主题的引文无法追溯到来源文献，已被标记，其证据已移除。",
+      "report.rationale": "依据",
+      "report.copyDone": "已复制到剪贴板",
+      "report.empty": "暂无报告。请添加文献后点击分析。",
+      "msg.needKey": "请先在设置中填写 API 密钥。",
+      "msg.needPapers": "请先添加至少一篇文献。",
+      "msg.analyzing": "分析中…",
+      "paper.pdf": "PDF",
+      "paper.paste": "文本",
+      "paper.bib": "参考文献",
+      "badge.paper": "篇"
+    }
+  };
+  var lang = "en";
+  function t(key) {
+    var s = (STR[lang] && STR[lang][key]) || STR.en[key] || key;
+    return s;
+  }
+  function applyLang() {
+    document.querySelectorAll("[data-i18n]").forEach(function (el) {
+      el.textContent = t(el.getAttribute("data-i18n"));
+    });
+    document.querySelectorAll("[data-i18n-ph]").forEach(function (el) {
+      el.placeholder = t(el.getAttribute("data-i18n-ph"));
+    });
+    document.getElementById("langToggle").textContent = (lang === "en") ? "中文" : "EN";
+    document.documentElement.lang = lang;
+    updateCount(); updateAnalyzeState();
+  }
+  document.getElementById("langToggle").addEventListener("click", function () {
+    lang = (lang === "en") ? "zh" : "en";
+    applyLang();
+  });
+
+  /* ---------------- state ---------------- */
+  var papers = [];          // {id, kind, label}
+  var settings = {
+    provider: "OpenAI-compatible",
+    baseUrl: "https://llmapi.paratera.com",
+    apiKey: "",
+    model: "DeepSeek-V4.1-Flash"
+  };
+
+  /* ---------------- tabs ---------------- */
+  document.querySelectorAll(".tabs .btn").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll(".tabs .btn").forEach(function (x) { x.classList.remove("active"); });
+      document.querySelectorAll(".panel").forEach(function (x) { x.classList.remove("active"); });
+      b.classList.add("active");
+      document.getElementById("panel-" + b.getAttribute("data-tab")).classList.add("active");
+    });
+  });
+
+  /* ---------------- add papers ---------------- */
+  function addPaper(kind, label) {
+    if (papers.length >= 10) { alert(t("input.title")); return; }
+    // dedup by normalized label
+    var key = label.trim().toLowerCase();
+    if (papers.some(function (p) { return p.label.trim().toLowerCase() === key; })) return;
+    papers.push({ id: Date.now() + "" + papers.length, kind: kind, label: label });
+    renderPapers();
+  }
+  function removePaper(id) {
+    papers = papers.filter(function (p) { return p.id !== id; });
+    renderPapers();
+  }
+  function renderPapers() {
+    var list = document.getElementById("paperList");
+    list.innerHTML = "";
+    papers.forEach(function (p) {
+      var div = document.createElement("div");
+      div.className = "paper";
+      var badge = document.createElement("span"); badge.className = "badge"; badge.textContent = t("paper." + p.kind);
+      var name = document.createElement("span"); name.textContent = p.label;
+      var rm = document.createElement("button"); rm.className = "rm"; rm.textContent = "✕"; rm.title = "remove";
+      rm.addEventListener("click", function () { removePaper(p.id); });
+      div.appendChild(badge); div.appendChild(name); div.appendChild(rm);
+      list.appendChild(div);
+    });
+    updateCount(); updateAnalyzeState();
+  }
+  function updateCount() {
+    document.getElementById("paperCount").textContent = t("input.count").replace("{n}", papers.length);
+  }
+
+  document.getElementById("pdfInput").addEventListener("change", function (e) {
+    Array.prototype.forEach.call(e.target.files, function (f) { addPaper("pdf", f.name); });
+    e.target.value = "";
+  });
+  document.getElementById("bibInput").addEventListener("change", function (e) {
+    Array.prototype.forEach.call(e.target.files, function (f) { addPaper("bib", f.name); });
+    e.target.value = "";
+  });
+  document.getElementById("addPasteBtn").addEventListener("click", function () {
+    var v = document.getElementById("pasteText").value.trim();
+    if (!v) return;
+    var firstLine = v.split("\n")[0].slice(0, 60);
+    addPaper("paste", firstLine + (v.split("\n").length > 1 ? " …" : ""));
+    document.getElementById("pasteText").value = "";
+  });
+
+  /* ---------------- settings ---------------- */
+  var modal = document.getElementById("settingsModal");
+  document.getElementById("settingsBtn").addEventListener("click", function () {
+    document.getElementById("setProvider").value = settings.provider;
+    document.getElementById("setBaseUrl").value = settings.baseUrl;
+    document.getElementById("setApiKey").value = settings.apiKey;
+    document.getElementById("setModel").value = settings.model;
+    modal.classList.add("open");
+  });
+  document.getElementById("settingsCancel").addEventListener("click", function () { modal.classList.remove("open"); });
+  document.getElementById("settingsSave").addEventListener("click", function () {
+    settings.provider = document.getElementById("setProvider").value.trim();
+    settings.baseUrl = document.getElementById("setBaseUrl").value.trim();
+    settings.apiKey = document.getElementById("setApiKey").value.trim();
+    settings.model = document.getElementById("setModel").value.trim();
+    modal.classList.remove("open");
+    updateAnalyzeState();
+  });
+
+  /* ---------------- analyze ---------------- */
+  var analyzeBtn = document.getElementById("analyzeBtn");
+  function updateAnalyzeState() {
+    analyzeBtn.disabled = !(papers.length >= 1);
+  }
+
+  // Mock result — demonstrates the full report + one "not verified" topic.
+  var MOCK = {
+    gaps: [
+      {
+        description_en: "Long-term learning outcomes are rarely measured",
+        description_zh: "长期学习成效很少被测量",
+        topics: [
+          {
+            title_en: "Longitudinal evaluation of LLM tutoring on knowledge retention",
+            title_zh: "LLM 辅导对知识保持的纵向评估",
+            verified: true,
+            rationale_en: "All reviewed studies measure immediate task performance; none follows learners beyond two weeks.",
+            rationale_zh: "所有研究都只测量即时任务表现，没有一项跟踪超过两周。",
+            evidence: [
+              { quote: "None of the 41 included studies tracked learning outcomes beyond a two-week window.", source: "Adaptive Learning with LLMs: A Systematic Review (Chen et al., 2024)" },
+              { quote: "Immediate gains did not predict retention at follow-up.", source: "Evaluating ChatGPT for Student Feedback (Lopez & Tran, 2023)" }
+            ]
+          }
+        ]
+      },
+      {
+        description_en: "Privacy and fairness of LLM tutors are under-studied",
+        description_zh: "LLM 导师的隐私与公平性研究不足",
+        topics: [
+          {
+            title_en: "Privacy-preserving design patterns for LLM tutoring systems",
+            title_zh: "LLM 辅导系统的隐私保护设计模式",
+            verified: true,
+            rationale_en: "Only one paper discusses privacy; no design patterns are proposed.",
+            rationale_zh: "仅一篇论文讨论隐私，且未提出设计模式。",
+            evidence: [
+              { quote: "Student transcripts are routinely stored without explicit consent.", source: "Privacy Risks of LLM Tutoring Systems (Nguyen et al., 2024)" }
+            ]
+          },
+          {
+            title_en: "Fairness benchmarks for generative feedback across languages",
+            title_zh: "跨语言生成式反馈的公平性基准",
+            verified: false,
+            rationale_en: "Suggested by the model, but the supporting quotation could not be traced to the uploaded papers.",
+            rationale_zh: "由模型提出，但支撑引文无法追溯到已上传文献。",
+            evidence: []
+          }
+        ]
+      }
+    ]
+  };
+
+  analyzeBtn.addEventListener("click", function () {
+    if (!settings.apiKey) { alert(t("msg.needKey")); return; }
+    if (papers.length < 1) { alert(t("msg.needPapers")); return; }
+
+    analyzeBtn.disabled = true;
+    analyzeBtn.innerHTML = '<span class="spinner"></span>' + t("msg.analyzing");
+
+    setTimeout(function () {
+      analyzeBtn.disabled = false;
+      analyzeBtn.textContent = t("input.analyze");
+      renderReport();
+      document.getElementById("reportSection").hidden = false;
+      document.getElementById("reportSection").scrollIntoView({ behavior: "smooth" });
+    }, 1200);
+  });
+
+  function renderReport() {
+    var el = document.getElementById("report");
+    el.innerHTML = "";
+    MOCK.gaps.forEach(function (g, gi) {
+      var gap = document.createElement("div"); gap.className = "gap";
+      var head = document.createElement("div"); head.className = "gap-head";
+      head.textContent = (t("report.gap") + " " + (gi + 1) + ": ") + (lang === "zh" ? g.description_zh : g.description_en);
+      gap.appendChild(head);
+
+      g.topics.forEach(function (topic) {
+        var tEl = document.createElement("div"); tEl.className = "topic";
+        var tHead = document.createElement("div"); tHead.className = "topic-head";
+        var flag = document.createElement("span");
+        flag.className = "flag " + (topic.verified ? "ok" : "warn");
+        flag.textContent = topic.verified ? t("report.verified") : t("report.notVerified");
+        var title = document.createElement("span"); title.textContent = (lang === "zh" ? topic.title_zh : topic.title_en);
+        var chev = document.createElement("span"); chev.className = "chev"; chev.textContent = "▸";
+        tHead.appendChild(flag); tHead.appendChild(title); tHead.appendChild(chev);
+        tHead.addEventListener("click", function () {
+          tEl.classList.toggle("open");
+          chev.textContent = tEl.classList.contains("open") ? "▾" : "▸";
+        });
+
+        var body = document.createElement("div"); body.className = "topic-body";
+        var rat = document.createElement("div"); rat.className = "rationale";
+        rat.innerHTML = "<b>" + t("report.rationale") + ":</b> " + (lang === "zh" ? topic.rationale_zh : topic.rationale_en);
+        body.appendChild(rat);
+
+        if (topic.verified && topic.evidence.length) {
+          topic.evidence.forEach(function (ev) {
+            var evEl = document.createElement("div"); evEl.className = "ev";
+            var q = document.createElement("q"); q.textContent = ev.quote;
+            var src = document.createElement("div"); src.className = "src"; src.textContent = "— " + ev.source;
+            evEl.appendChild(q); evEl.appendChild(src);
+            body.appendChild(evEl);
+          });
+        } else {
+          var empty = document.createElement("div"); empty.className = "empty-ev"; empty.textContent = t("report.noEvidence");
+          body.appendChild(empty);
+        }
+
+        tEl.appendChild(tHead); tEl.appendChild(body);
+        gap.appendChild(tEl);
+      });
+      el.appendChild(gap);
+    });
+  }
+
+  /* ---------------- copy ---------------- */
+  document.getElementById("copyBtn").addEventListener("click", function () {
+    var lines = [t("report.title"), ""];
+    MOCK.gaps.forEach(function (g, gi) {
+      lines.push("[" + t("report.gap") + " " + (gi + 1) + "] " + (lang === "zh" ? g.description_zh : g.description_en));
+      g.topics.forEach(function (topic) {
+        var mark = topic.verified ? "✓" : "⚠ " + t("report.notVerified");
+        lines.push("  " + mark + " " + (lang === "zh" ? topic.title_zh : topic.title_en));
+        topic.evidence.forEach(function (ev) {
+          lines.push("    “" + ev.quote + "” — " + ev.source);
+        });
+      });
+      lines.push("");
+    });
+    var text = lines.join("\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { alert(t("report.copyDone")); });
+    } else {
+      var ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); document.body.removeChild(ta); alert(t("report.copyDone"));
+    }
+  });
+
+  /* ---------------- init ---------------- */
+  applyLang();
+  renderPapers();
+})();
+</script>
+</body>
+</html>

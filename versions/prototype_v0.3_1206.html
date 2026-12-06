@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Gap-Mining Assistant · Prototype v0.2</title>
+<style>
+  :root {
+    --bg:#f6f7f9; --card:#fff; --ink:#1c2333; --muted:#6b7280; --brand:#3b5bdb; --brand-2:#4c6ef5;
+    --line:#e5e7eb; --ok:#2f9e44; --warn:#e8590c; --danger:#c92a2a; --radius:12px;
+    --shadow:0 1px 3px rgba(16,24,40,.08),0 8px 24px rgba(16,24,40,.06);
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--ink); line-height:1.55; }
+  header { display:flex; align-items:center; gap:12px; padding:14px 22px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  header h1 { font-size:17px; margin:0; font-weight:650; flex:1; }
+  .btn { border:1px solid var(--line); background:var(--card); color:var(--ink); padding:8px 14px; border-radius:8px; cursor:pointer; font-size:14px; font-weight:500; }
+  .btn:hover { border-color:#c7cbd4; }
+  .btn.primary { background:var(--brand); border-color:var(--brand); color:#fff; }
+  .btn.primary:hover { background:var(--brand-2); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  main { max-width:900px; margin:0 auto; padding:24px 22px 80px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:20px; margin-bottom:20px; }
+  h2 { font-size:15px; margin:0 0 14px; }
+  /* stepper */
+  .stepper { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:18px; }
+  .step-btn { flex:1; min-width:96px; border:1px solid var(--line); background:var(--card); color:var(--muted); padding:9px 6px; border-radius:8px; cursor:pointer; font-size:12.5px; font-weight:600; text-align:center; }
+  .step-btn.active { background:var(--brand); border-color:var(--brand); color:#fff; }
+  .step-btn.done { border-color:#a5b4f7; color:var(--brand); }
+  .step { display:none; }
+  .step.active { display:block; }
+  .foot { display:flex; justify-content:space-between; gap:8px; margin-top:16px; }
+  textarea { width:100%; min-height:90px; border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; resize:vertical; }
+  .hint { font-size:12.5px; color:var(--muted); margin-top:6px; }
+  /* dropzone */
+  .drop { border:2px dashed #c7cbd4; border-radius:10px; padding:26px; text-align:center; color:var(--muted); transition:.15s; }
+  .drop.over { border-color:var(--brand); background:#eef1fb; }
+  .drop input { margin-bottom:8px; }
+  .paper { display:flex; align-items:center; gap:10px; padding:9px 12px; border:1px solid var(--line); border-radius:8px; margin-bottom:8px; font-size:14px; }
+  .paper .badge { font-size:11px; padding:2px 8px; border-radius:999px; background:#eef1fb; color:var(--brand); white-space:nowrap; }
+  .paper .rm { margin-left:auto; border:0; background:none; color:var(--muted); cursor:pointer; }
+  .count { font-size:12.5px; color:var(--muted); margin-top:8px; }
+  /* extraction */
+  .paper-ex { border:1px solid var(--line); border-radius:10px; margin-bottom:12px; overflow:hidden; }
+  .paper-ex .pe-head { padding:10px 14px; background:#fafbfc; font-weight:600; }
+  .pe-meta { padding:8px 14px; }
+  .pe-meta .row { display:flex; gap:10px; margin-bottom:7px; font-size:13.5px; }
+  .pe-meta .row b { min-width:96px; color:var(--muted); font-weight:600; }
+  .pe-meta q { display:block; font-style:italic; border-left:3px solid var(--brand); padding:2px 0 2px 10px; margin-top:4px; color:#3a4151; }
+  /* gaps & proposals */
+  .gap { border:1px solid var(--line); border-radius:10px; margin-bottom:14px; overflow:hidden; }
+  .gap-head { padding:11px 14px; background:#fafbfc; font-weight:600; }
+  .prop { display:flex; gap:10px; align-items:flex-start; padding:11px 14px; border-top:1px solid var(--line); }
+  .prop input[type=radio] { margin-top:3px; }
+  .prop .p-title { font-weight:600; }
+  .prop .p-desc { font-size:13.5px; color:#3a4151; margin-top:3px; }
+  .prop .p-flag { font-size:11px; padding:2px 8px; border-radius:999px; margin-left:6px; }
+  .flag.ok { background:#ebfbee; color:var(--ok); }
+  .flag.warn { background:#fff4e6; color:var(--warn); }
+  .flag.none { background:#f1f3f5; color:var(--muted); }
+  /* proposal editor */
+  .ed-label { font-size:13px; font-weight:600; margin:12px 0 5px; }
+  .ed-label:first-child { margin-top:0; }
+  .doi { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; color:var(--brand); background:#eef1fb; padding:2px 7px; border-radius:6px; }
+  .rec { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:10px; }
+  .rec .r-title { font-weight:600; }
+  .rec .r-desc { font-size:13.5px; color:#3a4151; margin-top:3px; }
+  .comment-box { background:#f8f9fb; border-left:4px solid var(--brand); border-radius:0 8px 8px 0; padding:14px; font-size:14px; }
+  .modal { position:fixed; inset:0; background:rgba(16,24,40,.4); display:none; align-items:center; justify-content:center; z-index:20; }
+  .modal.open { display:flex; }
+  .modal-box { background:#fff; border-radius:14px; padding:22px; width:420px; max-width:92vw; box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  .field { margin-bottom:13px; }
+  .field label { display:block; font-size:13px; font-weight:600; margin-bottom:5px; }
+  .field input { width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font:inherit; }
+  .modal-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+  .spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 data-i18n="app.title">AI Gap-Mining Assistant</h1>
+  <button class="btn" id="settingsBtn" data-i18n="app.settings">Settings</button>
+  <button class="btn" id="langToggle">中文</button>
+</header>
+
+<main>
+  <div class="stepper" id="stepper">
+    <button class="step-btn" data-step="1" data-i18n="step.1">1 · Topic</button>
+    <button class="step-btn" data-step="2" data-i18n="step.2">2 · Import</button>
+    <button class="step-btn" data-step="3" data-i18n="step.3">3 · Extract</button>
+    <button class="step-btn" data-step="4" data-i18n="step.4">4 · Gaps</button>
+    <button class="step-btn" data-step="5" data-i18n="step.5">5 · Proposal</button>
+    <button class="step-btn" data-step="6" data-i18n="step.6">6 · Comment</button>
+  </div>
+
+  <!-- STEP 1: Topic + recommend papers -->
+  <section class="card step active" data-step="1">
+    <h2 data-i18n="s1.title">Write your research topic</h2>
+    <textarea id="topicText" data-i18n-ph="s1.ph" placeholder="e.g. uncertainty quantification in generative molecular design"></textarea>
+    <div class="foot">
+      <button class="btn" id="skipRecBtn" data-i18n="s1.skip">Skip</button>
+      <button class="btn primary" id="recommendBtn" data-i18n="s1.recommend">Recommend papers</button>
+    </div>
+    <div id="recList" style="margin-top:16px"></div>
+  </section>
+
+  <!-- STEP 2: Import -->
+  <section class="card step" data-step="2">
+    <h2 data-i18n="s2.title">Import literature (1–10 papers)</h2>
+    <div class="drop" id="dropzone">
+      <div data-i18n="s2.drop">Drag &amp; drop PDF files here, or click to browse</div>
+      <input type="file" id="pdfInput" accept=".pdf" multiple style="margin-top:8px">
+    </div>
+    <div style="display:flex; gap:8px; margin-top:12px">
+      <button class="btn" id="pasteTabBtn" data-i18n="s2.paste">Paste text</button>
+      <button class="btn" id="bibBtn" data-i18n="s2.bib">Import BibTeX/RIS</button>
+    </div>
+    <div id="pasteArea" style="display:none; margin-top:12px">
+      <textarea id="pasteText" data-i18n-ph="s2.pastePh" placeholder="Paste title / abstract / full text…"></textarea>
+      <button class="btn" id="addPasteBtn" style="margin-top:8px" data-i18n="s2.addPaste">Add pasted text</button>
+    </div>
+    <input type="file" id="bibInput" accept=".bib,.ris,.txt" multiple style="display:none">
+    <div id="paperList" style="margin-top:14px"></div>
+    <div class="count" id="paperCount">0 papers added</div>
+    <div class="foot">
+      <button class="btn" id="backFrom2" data-i18n="common.back">Back</button>
+      <button class="btn primary" id="toExtract" data-i18n="s2.extract">Extract evidence</button>
+    </div>
+  </section>
+
+  <!-- STEP 3: Extract -->
+  <section class="card step" data-step="3">
+    <h2 data-i18n="s3.title">Extraction — methodology · results · conclusion</h2>
+    <div id="extractList"></div>
+    <div class="foot">
+      <button class="btn" id="backFrom3" data-i18n="common.back">Back</button>
+      <button class="btn primary" id="toGaps" data-i18n="s3.gaps">Run gap analysis</button>
+    </div>
+  </section>
+
+  <!-- STEP 4: Gap analysis -->
+  <section class="card step" data-step="4">
+    <h2 data-i18n="s4.title">Research gaps &amp; proposals</h2>
+    <div id="gapList"></div>
+    <div class="foot">
+      <button class="btn" id="backFrom4" data-i18n="common.back">Back</button>
+      <button class="btn primary" id="toProposal" data-i18n="s4.choose">Select a proposal</button>
+    </div>
+  </section>
+
+  <!-- STEP 5: Proposal editor -->
+  <section class="card step" data-step="5">
+    <h2 data-i18n="s5.title">Refine the selected proposal</h2>
+    <div id="proposalPicker"></div>
+    <div id="proposalEditor" style="margin-top:16px"></div>
+    <div class="foot">
+      <button class="btn" id="backFrom5" data-i18n="common.back">Back</button>
+      <button class="btn primary" id="toComment" data-i18n="s5.finish">Finish &amp; get comment</button>
+    </div>
+  </section>
+
+  <!-- STEP 6: AI comment -->
+  <section class="card step" data-step="6">
+    <h2 data-i18n="s6.title">How your plan was made</h2>
+    <div class="comment-box" id="commentBox"></div>
+    <div class="foot">
+      <button class="btn" id="backFrom6" data-i18n="common.back">Back</button>
+      <button class="btn primary" id="copyBtn" data-i18n="s6.copy">Copy report</button>
+    </div>
+  </section>
+</main>
+
+<!-- SETTINGS MODAL -->
+<div class="modal" id="settingsModal">
+  <div class="modal-box">
+    <h2 data-i18n="settings.title" style="margin-bottom:16px">LLM settings</h2>
+    <div class="field"><label data-i18n="settings.provider">Provider</label><input id="setProvider" value="OpenAI-compatible"></div>
+    <div class="field"><label data-i18n="settings.baseUrl">Base URL</label><input id="setBaseUrl" value="https://llmapi.paratera.com"></div>
+    <div class="field"><label data-i18n="settings.apiKey">API key</label><input id="setApiKey" type="password" placeholder="sk-…"></div>
+    <div class="field"><label data-i18n="settings.model">Model</label><input id="setModel" value="DeepSeek-V4.1-Flash"></div>
+    <div class="modal-actions">
+      <button class="btn" id="settingsCancel" data-i18n="common.cancel">Cancel</button>
+      <button class="btn primary" id="settingsSave" data-i18n="common.save">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STR = {
+    en: {
+      "app.title":"AI Gap-Mining Assistant","app.settings":"Settings",
+      "step.1":"1 · Topic","step.2":"2 · Import","step.3":"3 · Extract","step.4":"4 · Gaps","step.5":"5 · Proposal","step.6":"6 · Comment",
+      "s1.title":"Write your research topic","s1.ph":"e.g. uncertainty quantification in generative molecular design","s1.recommend":"Recommend papers","s1.skip":"Skip",
+      "s1.recHint":"Papers you can download and upload in Step 2:",
+      "s2.title":"Import literature (1–10 papers)","s2.drop":"Drag & drop PDF files here, or click to browse","s2.paste":"Paste text","s2.bib":"Import BibTeX/RIS","s2.pastePh":"Paste title / abstract / full text…","s2.addPaste":"Add pasted text","s2.extract":"Extract evidence",
+      "s3.title":"Extraction — methodology · results · conclusion","s3.gaps":"Run gap analysis",
+      "s4.title":"Research gaps & proposals","s4.choose":"Select a proposal",
+      "s5.title":"Refine the selected proposal","s5.finish":"Finish & get comment",
+      "s6.title":"How your plan was made","s6.copy":"Copy report",
+      "settings.title":"LLM settings","settings.provider":"Provider","settings.baseUrl":"Base URL","settings.apiKey":"API key","settings.model":"Model",
+      "common.back":"Back","common.cancel":"Cancel","common.save":"Save",
+      "rec.title":"Title","rec.desc":"Description","rec.doi":"DOI","rec.download":"download the PDF, then upload it in Step 2",
+      "m.methodology":"Methodology","m.results":"Results","m.conclusion":"Conclusion","m.quote":"Quote",
+      "prop.flag.verified":"verified","prop.flag.notverified":"not verified",
+      "ed.background":"Background","ed.objective":"Objective","ed.method":"Method","ed.data":"Data & plan","ed.outcome":"Expected outcome","ed.risks":"Risks",
+      "s6.comment":"This plan was derived from {g} research gaps identified across {p} papers, each gap grounded in verbatim quotes from the extraction step. The selected proposal combines the uncertainty-quantification finding with the out-of-distribution generalization finding, and its method mirrors the ensemble approach reported in the source papers.",
+      "empty.proposals":"No proposals selected yet.",
+      "msg.needTopic":"Please write a topic first.","msg.needPapers":"Add at least one paper first.","msg.needKey":"Set your API key in Settings first.",
+      "paper.pdf":"PDF","paper.paste":"Text","paper.bib":"Reference"
+    },
+    zh: {
+      "app.title":"AI 研究缺口挖掘助手","app.settings":"设置",
+      "step.1":"1 · 主题","step.2":"2 · 导入","step.3":"3 · 提取","step.4":"4 · 缺口","step.5":"5 · 方案","step.6":"6 · 点评",
+      "s1.title":"写下你的研究主题","s1.ph":"例如：生成式分子设计中的不确定性量化","s1.recommend":"推荐文献","s1.skip":"跳过",
+      "s1.recHint":"你可以在第 2 步下载并上传这些文献：",
+      "s2.title":"导入文献（1–10 篇）","s2.drop":"将 PDF 文件拖拽到这里，或点击浏览","s2.paste":"粘贴文本","s2.bib":"导入 BibTeX/RIS","s2.pastePh":"在此粘贴标题 / 摘要 / 全文…","s2.addPaste":"添加粘贴文本","s2.extract":"提取证据",
+      "s3.title":"提取 — 研究方法 · 结果 · 结论","s3.gaps":"进行缺口分析",
+      "s4.title":"研究缺口与提案","s4.choose":"选择一个提案",
+      "s5.title":"完善所选提案","s5.finish":"完成并获取点评",
+      "s6.title":"你的计划是如何生成的","s6.copy":"复制报告",
+      "settings.title":"LLM 设置","settings.provider":"服务商","settings.baseUrl":"Base URL","settings.apiKey":"API 密钥","settings.model":"模型",
+      "common.back":"返回","common.cancel":"取消","common.save":"保存",
+      "rec.title":"标题","rec.desc":"简介","rec.doi":"DOI","rec.download":"下载 PDF 后，在第 2 步上传",
+      "m.methodology":"研究方法","m.results":"结果","m.conclusion":"结论","m.quote":"引文",
+      "prop.flag.verified":"已验证","prop.flag.notverified":"未验证",
+      "ed.background":"背景","ed.objective":"目标","ed.method":"方法","ed.data":"数据与计划","ed.outcome":"预期成果","ed.risks":"风险",
+      "s6.comment":"该计划由 {p} 篇文献中识别出的 {g} 个研究缺口推导而来，每个缺口都有来自提取步骤的逐字引文支撑。所选提案结合了不确定性量化发现与分布外泛化发现，其方法参照了来源论文中的集成方法。",
+      "empty.proposals":"尚未选择提案。",
+      "msg.needTopic":"请先写下主题。","msg.needPapers":"请先添加至少一篇文献。","msg.needKey":"请先在设置中填写 API 密钥。",
+      "paper.pdf":"PDF","paper.paste":"文本","paper.bib":"参考文献"
+    }
+  };
+  var lang = "en";
+  function t(key){ return (STR[lang] && STR[lang][key]) || STR.en[key] || key; }
+  function applyLang(){
+    document.querySelectorAll("[data-i18n]").forEach(function(el){ el.textContent = t(el.getAttribute("data-i18n")); });
+    document.querySelectorAll("[data-i18n-ph]").forEach(function(el){ el.placeholder = t(el.getAttribute("data-i18n-ph")); });
+    document.getElementById("langToggle").textContent = (lang === "en") ? "中文" : "EN";
+    document.documentElement.lang = lang;
+    updateCount();
+  }
+  document.getElementById("langToggle").addEventListener("click", function(){ lang = (lang === "en") ? "zh" : "en"; applyLang(); renderAll(); });
+
+  /* ---- state ---- */
+  var papers = [];
+  var settings = { provider:"OpenAI-compatible", baseUrl:"https://llmapi.paratera.com", apiKey:"", model:"DeepSeek-V4.1-Flash" };
+  var selectedProposal = null;
+  var currentStep = 1;
+
+  /* ---- stepper ---- */
+  function goTo(step){
+    currentStep = step;
+    document.querySelectorAll(".step").forEach(function(s){ s.classList.remove("active"); });
+    document.querySelector('.step[data-step="'+step+'"]').classList.add("active");
+    document.querySelectorAll(".step-btn").forEach(function(b){
+      b.classList.toggle("active", +b.getAttribute("data-step") === step);
+      b.classList.toggle("done", +b.getAttribute("data-step") < step);
+    });
+    window.scrollTo({ top:0, behavior:"smooth" });
+  }
+  document.querySelectorAll(".step-btn").forEach(function(b){
+    b.addEventListener("click", function(){ goTo(+b.getAttribute("data-step")); });
+  });
+
+  /* ---- mock data ---- */
+  var RECOMMENDED = [
+    { title:"MoleculeNet: a benchmark for molecular machine learning (Wu et al., 2018)", desc:"A benchmark suite of molecular datasets (QM9, Tox21, …) and featurizations for molecular machine learning.", doi:"10.1039/C7SC02664A" },
+    { title:"Machine learning in drug discovery: A review (Dara et al., 2021)", desc:"Reviews ML methods across target identification, lead discovery, and drug repurposing.", doi:"10.1007/s10462-021-10058-4" },
+    { title:"Evaluating Scalable Uncertainty Estimation Methods for Deep Learning-Based Molecular Property Prediction (Scalia et al., 2020)", desc:"A foundational benchmark of uncertainty-estimation methods for deep-learning molecular property prediction.", doi:"10.1021/acs.jcim.9b00975" },
+    { title:"Uncertainty Quantification Using Neural Networks for Molecular Property Prediction (Hirschfeld et al., 2020)", desc:"Neural-network uncertainty quantification for molecular property prediction.", doi:"10.1021/acs.jcim.0c00502" },
+    { title:"Survey of Hallucination in Natural Language Generation (Ji et al., 2023)", desc:"A taxonomy of hallucination in LLMs and NLG, with evaluation and mitigation methods.", doi:"10.1145/3571730" }
+  ];
+
+  var EXTRACTIONS = [
+    { title:"Graph Neural Networks for Molecular Property Prediction", authors:"Chen et al., 2024",
+      methodology:"Benchmarks 12 GNN architectures across 5 molecular datasets (QM9, Tox21, …) using scaffold split and 10-fold cross-validation.",
+      results:"Message-passing GNNs reach state-of-the-art on QM9 (MAE 0.18), but performance degrades sharply on out-of-distribution scaffolds.",
+      conclusion:"Architecture choice matters less than training-data distribution; out-of-distribution generalization remains an open problem.",
+      quote:"Performance drops sharply on out-of-distribution scaffolds." },
+    { title:"Uncertainty Quantification in Deep Generative Chemistry", authors:"Nguyen et al., 2024",
+      methodology:"Compares ensembles, MC-dropout, and evidential methods for uncertainty in generative molecule models.",
+      results:"Ensembles give the best calibration; MC-dropout systematically underestimates uncertainty.",
+      conclusion:"Reliable UQ for generative chemistry is feasible but costly; no single method dominates.",
+      quote:"Ensembles provide the best calibration." },
+    { title:"Benchmarking LLMs for Scientific Literature Review", authors:"Lopez & Tran, 2024",
+      methodology:"Evaluates 5 LLMs on evidence extraction, citation accuracy, and hallucination rate over 200 papers.",
+      results:"The best model cites correctly 78% of the time; hallucinated references appear in 12% of outputs.",
+      conclusion:"LLMs accelerate review but require human verification; citation grounding is essential.",
+      quote:"Hallucinated references appear in 12% of outputs." }
+  ];
+
+  var GAPS = [
+    { desc:"Few studies combine reliable uncertainty quantification with generative molecular design",
+      proposals:[
+        { id:1, title:"UQ-aware generative design for OOD molecules", short:"Couple ensemble uncertainty with generative models to flag and reject low-confidence designs.", verified:true },
+        { id:2, title:"Benchmark for calibration under distribution shift", short:"A unified benchmark for UQ methods on shifted molecular scaffolds.", verified:true }
+      ] },
+    { desc:"LLM-assisted review lacks citation-grounded evidence extraction",
+      proposals:[
+        { id:3, title:"Citation-grounded evidence extraction pipeline", short:"Force verbatim quotes with counter-verification against source text.", verified:true },
+        { id:4, title:"Human-in-the-loop review copilot", short:"A copilot that flags low-confidence extractions for manual review.", verified:false }
+      ] }
+  ];
+
+  var PROPOSAL_DETAIL = {
+    1:{ background:"Generative molecular models often produce confident but wrong predictions outside their training distribution.",
+        objective:"Couple uncertainty estimates with generation to reject unreliable designs.",
+        method:"Ensemble UQ + a rejection threshold; evaluate on out-of-distribution scaffolds.",
+        data:"QM9, Tox21, and a newly split OOD scaffold set.",
+        outcome:"A design pipeline with calibrated reliability flags.",
+        risks:"Ensemble cost; calibration may not transfer across tasks." },
+    2:{ background:"UQ methods are compared on in-distribution data, rarely under shift.",
+        objective:"A benchmark that measures calibration under distribution shift.",
+        method:"A suite of shift tasks + unified metrics (ECE, Brier) across UQ methods.",
+        data:"Shifted splits of public molecular datasets.",
+        outcome:"A public benchmark and leaderboard.",
+        risks:"Defining a fair shift split is non-trivial." },
+    3:{ background:"LLMs hallucinate references during literature review.",
+        objective:"A pipeline that only reports quotes verifiable in the source.",
+        method:"Verbose-quote prompting + normalized substring counter-verification.",
+        data:"200-paper review corpus with human annotations.",
+        outcome:"An extraction pipeline with a verifiable evidence trail.",
+        risks:"Normalization may miss paraphrased (non-verbatim) evidence." },
+    4:{ background:"AI extraction is fast but error-prone; humans are accurate but slow.",
+        objective:"A copilot that routes low-confidence extractions to humans.",
+        method:"Confidence scoring + a review queue UI.",
+        data:"Extraction logs with human correction labels.",
+        outcome:"A review workflow that halves manual effort.",
+        risks:"Defining a reliable confidence score." }
+  };
+
+  /* ---- step 1: recommend ---- */
+  document.getElementById("recommendBtn").addEventListener("click", function(){
+    if(!document.getElementById("topicText").value.trim()){ alert(t("msg.needTopic")); return; }
+    var list = document.getElementById("recList");
+    list.innerHTML = "<div class='hint' style='margin-bottom:10px'>" + t("s1.recHint") + "</div>";
+    RECOMMENDED.forEach(function(r){
+      var d = document.createElement("div"); d.className="rec";
+      d.innerHTML = "<div class='r-title'>" + r.title + "</div>" +
+        "<div class='r-desc'>" + r.desc + "</div>" +
+        "<div style='margin-top:6px'><a class='doi' href='https://doi.org/" + r.doi + "' target='_blank' rel='noopener'>DOI: " + r.doi + "</a> <span class='hint'>— " + t("rec.download") + "</span></div>";
+      list.appendChild(d);
+    });
+  });
+  document.getElementById("skipRecBtn").addEventListener("click", function(){ goTo(2); });
+
+  /* ---- step 2: import + drag&drop ---- */
+  function addPaper(kind, label){
+    if(papers.length >= 10){ return; }
+    var key = label.trim().toLowerCase();
+    if(papers.some(function(p){ return p.label.toLowerCase() === key; })) return;
+    papers.push({ kind:kind, label:label });
+    renderPapers();
+  }
+  function removePaper(i){ papers.splice(i,1); renderPapers(); }
+  function renderPapers(){
+    var list = document.getElementById("paperList"); list.innerHTML = "";
+    papers.forEach(function(p, i){
+      var d = document.createElement("div"); d.className="paper";
+      var b = document.createElement("span"); b.className="badge"; b.textContent = t("paper."+p.kind);
+      var n = document.createElement("span"); n.textContent = p.label;
+      var rm = document.createElement("button"); rm.className="rm"; rm.textContent="✕";
+      rm.addEventListener("click", function(){ removePaper(i); });
+      d.appendChild(b); d.appendChild(n); d.appendChild(rm);
+      list.appendChild(d);
+    });
+    updateCount();
+  }
+  function updateCount(){ document.getElementById("paperCount").textContent = t("s2.count", "0 papers added"); }
+  function updateCount(){
+    var n = papers.length;
+    document.getElementById("paperCount").textContent = (lang==="zh" ? "已添加 " : "") + n + (lang==="zh" ? " 篇" : " papers added");
+  }
+
+  var dz = document.getElementById("dropzone");
+  ["dragenter","dragover"].forEach(function(ev){
+    dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.add("over"); });
+  });
+  ["dragleave","drop"].forEach(function(ev){
+    dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.remove("over"); });
+  });
+  dz.addEventListener("drop", function(e){
+    Array.prototype.forEach.call(e.dataTransfer.files, function(f){ if(/\.pdf$/i.test(f.name)) addPaper("pdf", f.name); });
+  });
+  document.getElementById("pdfInput").addEventListener("change", function(e){
+    Array.prototype.forEach.call(e.target.files, function(f){ addPaper("pdf", f.name); }); e.target.value="";
+  });
+  document.getElementById("pasteTabBtn").addEventListener("click", function(){
+    var a = document.getElementById("pasteArea"); a.style.display = a.style.display==="none" ? "block":"none";
+  });
+  document.getElementById("addPasteBtn").addEventListener("click", function(){
+    var v = document.getElementById("pasteText").value.trim(); if(!v) return;
+    var first = v.split("\n")[0].slice(0,60);
+    addPaper("paste", first + (v.split("\n").length>1 ? " …":""));
+    document.getElementById("pasteText").value="";
+  });
+  document.getElementById("bibBtn").addEventListener("click", function(){ document.getElementById("bibInput").click(); });
+  document.getElementById("bibInput").addEventListener("change", function(e){
+    Array.prototype.forEach.call(e.target.files, function(f){ addPaper("bib", f.name); }); e.target.value="";
+  });
+
+  /* ---- step 3: extraction ---- */
+  function renderExtract(){
+    var list = document.getElementById("extractList"); list.innerHTML = "";
+    EXTRACTIONS.forEach(function(p){
+      var d = document.createElement("div"); d.className="paper-ex";
+      var head = document.createElement("div"); head.className="pe-head"; head.textContent = p.title + " (" + p.authors + ")";
+      var meta = document.createElement("div"); meta.className="pe-meta";
+      meta.innerHTML =
+        "<div class='row'><b>"+t("m.methodology")+"</b><span>"+p.methodology+"</span></div>" +
+        "<div class='row'><b>"+t("m.results")+"</b><span>"+p.results+"</span></div>" +
+        "<div class='row'><b>"+t("m.conclusion")+"</b><span>"+p.conclusion+"</span></div>" +
+        "<div class='row'><b>"+t("m.quote")+"</b><q>"+p.quote+"</q></div>";
+      d.appendChild(head); d.appendChild(meta); list.appendChild(d);
+    });
+  }
+
+  /* ---- step 4: gaps ---- */
+  function renderGaps(){
+    var list = document.getElementById("gapList"); list.innerHTML = "";
+    GAPS.forEach(function(g, gi){
+      var d = document.createElement("div"); d.className="gap";
+      var head = document.createElement("div"); head.className="gap-head";
+      head.textContent = "Gap " + (gi+1) + ": " + g.desc;
+      d.appendChild(head);
+      g.proposals.forEach(function(p){
+        var row = document.createElement("div"); row.className="prop";
+        var radio = document.createElement("input"); radio.type="radio"; radio.name="proposal"; radio.value=p.id;
+        radio.addEventListener("change", function(){ selectedProposal = p.id; });
+        if(selectedProposal === p.id) radio.checked = true;
+        var body = document.createElement("div");
+        var flag = p.verified ? "<span class='p-flag flag ok'>"+t("prop.flag.verified")+"</span>" : "<span class='p-flag flag warn'>"+t("prop.flag.notverified")+"</span>";
+        body.innerHTML = "<span class='p-title'>"+p.title+"</span>"+flag+"<div class='p-desc'>"+p.short+"</div>";
+        row.appendChild(radio); row.appendChild(body); d.appendChild(row);
+      });
+      list.appendChild(d);
+    });
+  }
+
+  /* ---- step 5: proposal editor ---- */
+  function renderProposalEditor(){
+    var picker = document.getElementById("proposalPicker"); picker.innerHTML="";
+    var ed = document.getElementById("proposalEditor"); ed.innerHTML="";
+    if(!selectedProposal){ ed.innerHTML = "<div class='hint'>"+t("empty.proposals")+"</div>"; return; }
+    var all = GAPS.reduce(function(a,g){ return a.concat(g.proposals); }, []);
+    var p = all.filter(function(x){ return x.id===selectedProposal; })[0];
+    if(!p){ ed.innerHTML = "<div class='hint'>"+t("empty.proposals")+"</div>"; return; }
+    picker.innerHTML = "<div class='rec'><div class='r-title'>"+p.title+"</div><div class='r-desc'>"+p.short+"</div></div>";
+    var det = PROPOSAL_DETAIL[p.id] || PROPOSAL_DETAIL[1];
+    var fields = [["ed.background","background"],["ed.objective","objective"],["ed.method","method"],["ed.data","data"],["ed.outcome","outcome"],["ed.risks","risks"]];
+    fields.forEach(function(f){
+      var label = document.createElement("div"); label.className="ed-label"; label.textContent = t(f[0]);
+      var ta = document.createElement("textarea"); ta.value = det[f[1]];
+      ed.appendChild(label); ed.appendChild(ta);
+    });
+  }
+
+  /* ---- step 6: comment ---- */
+  function renderComment(){
+    document.getElementById("commentBox").textContent =
+      t("s6.comment").replace("{g}", GAPS.length).replace("{p}", EXTRACTIONS.length);
+  }
+
+  function renderAll(){ renderPapers(); renderExtract(); renderGaps(); renderProposalEditor(); renderComment(); }
+
+  /* ---- navigation ---- */
+  document.getElementById("backFrom2").addEventListener("click", function(){ goTo(1); });
+  document.getElementById("backFrom3").addEventListener("click", function(){ goTo(2); });
+  document.getElementById("backFrom4").addEventListener("click", function(){ goTo(3); });
+  document.getElementById("backFrom5").addEventListener("click", function(){ goTo(4); });
+  document.getElementById("backFrom6").addEventListener("click", function(){ goTo(5); });
+
+  document.getElementById("toExtract").addEventListener("click", function(){
+    if(papers.length < 1){ alert(t("msg.needPapers")); return; }
+    renderExtract(); goTo(3);
+  });
+  document.getElementById("toGaps").addEventListener("click", function(){ renderGaps(); goTo(4); });
+  document.getElementById("toProposal").addEventListener("click", function(){
+    if(!selectedProposal){ var first = GAPS[0].proposals[0].id; selectedProposal = first; }
+    renderGaps(); renderProposalEditor(); goTo(5);
+  });
+  document.getElementById("toComment").addEventListener("click", function(){ renderComment(); goTo(6); });
+
+  /* ---- copy ---- */
+  document.getElementById("copyBtn").addEventListener("click", function(){
+    var L = [];
+    L.push(t("app.title")); L.push("");
+    L.push(t("s1.title") + ": " + (document.getElementById("topicText").value.trim() || "—")); L.push("");
+    GAPS.forEach(function(g, gi){
+      L.push("Gap " + (gi+1) + ": " + g.desc);
+      g.proposals.forEach(function(p){
+        L.push("  - " + p.title + (p.verified ? "" : "  ["+t("prop.flag.notverified")+"]"));
+      });
+      L.push("");
+    });
+    if(selectedProposal){
+      var all = GAPS.reduce(function(a,g){ return a.concat(g.proposals); }, []);
+      var p = all.filter(function(x){ return x.id===selectedProposal; })[0];
+      var det = PROPOSAL_DETAIL[p.id];
+      L.push(t("s5.title") + ": " + p.title);
+      L.push("  " + t("ed.method") + ": " + det.method);
+      L.push("  " + t("ed.outcome") + ": " + det.outcome);
+      L.push("");
+    }
+    L.push(t("s6.title") + ": " + document.getElementById("commentBox").textContent);
+    var text = L.join("\n");
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text); }
+    alert("Copied");
+  });
+
+  /* ---- settings ---- */
+  var modal = document.getElementById("settingsModal");
+  document.getElementById("settingsBtn").addEventListener("click", function(){
+    document.getElementById("setProvider").value = settings.provider;
+    document.getElementById("setBaseUrl").value = settings.baseUrl;
+    document.getElementById("setApiKey").value = settings.apiKey;
+    document.getElementById("setModel").value = settings.model;
+    modal.classList.add("open");
+  });
+  document.getElementById("settingsCancel").addEventListener("click", function(){ modal.classList.remove("open"); });
+  document.getElementById("settingsSave").addEventListener("click", function(){
+    settings.provider = document.getElementById("setProvider").value.trim();
+    settings.baseUrl = document.getElementById("setBaseUrl").value.trim();
+    settings.apiKey = document.getElementById("setApiKey").value.trim();
+    settings.model = document.getElementById("setModel").value.trim();
+    modal.classList.remove("open");
+  });
+
+  /* ---- init ---- */
+  applyLang();
+  renderAll();
+})();
+</script>
+</body>
+</html>
